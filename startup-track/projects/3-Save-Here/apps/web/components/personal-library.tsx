@@ -199,7 +199,8 @@ export function PersonalLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [viewFilter, setViewFilter] = useState<"all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas">("all");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [uploading, setUploading] = useState(false);\n  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+  const [uploading, setUploading] = useState(false);
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
 
