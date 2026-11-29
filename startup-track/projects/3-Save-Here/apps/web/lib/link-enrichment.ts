@@ -27,15 +27,27 @@ export function deriveSuggestedTags(sourceUrl: string, title: string | null, des
 }
 
 function decodeEntities(value: string) {
-  return value
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&#x27;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .trim();
+  let decoded = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const previous = decoded;
+    decoded = decoded
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&#x27;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&#(\d+);/g, (_, decimal: string) => {
+        const codePoint = Number.parseInt(decimal, 10);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&nbsp;/gi, " ");
+    if (decoded === previous) break;
+  }
+  return decoded.trim();
 }
 
 
