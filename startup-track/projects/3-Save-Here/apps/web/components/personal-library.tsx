@@ -38,7 +38,7 @@ function displayLabel(value: string | null | undefined) {
 }
 
 function cleanText(value: string | null | undefined) {
-  return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replace(/\s+/g, " ").trim();
+  return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replaceAll("&#x27;", "'").replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim();
 }
 
 function sourceKind(domain: string | null | undefined, source: string | null | undefined) {
@@ -61,7 +61,7 @@ function cardTitle(item: Item, source: string, kind: string, description: string
   const metadata = item.ai_metadata ?? {};
   const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
   const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
-  const meaningful = candidates.map((value) => cleanText(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()));
+  const meaningful = candidates.map((value) => cleanText(typeof value === "string" ? value : "").replace(/^charcha(?:\\s+media)?\\s+on\\s+instagram\\s*:?\\s*/i, "").trim()).find((value) => value && !generic.has(value.toLowerCase()));
   if (meaningful) return meaningful;
   if (kind === "youtube") return "Saved YouTube video";
   if (kind === "instagram") return "Saved Instagram post";
@@ -131,7 +131,7 @@ function derivedTags(item: Item, kind: string, format: string, description: stri
     /\b(?:travel|hotel|restaurant|cafe|destination|location)\b/.test(text) ? "travel" : "",
     item.intent && item.intent !== "unknown" ? displayLabel(item.intent) : "",
   ];
-  const generic = new Set([kind, format.toLowerCase(), "saved link", "saved item", "article", "video", "reel", "post"]);
+  const generic = new Set([kind, format.toLowerCase(), `${kind} ${format}`.toLowerCase(), `${kind} · ${format}`.toLowerCase(), "saved link", "saved item", "article", "video", "reel", "post", "x post", "instagram post", "instagram reel"]);
   return [...raw, ...inferred]
     .map(cleanText)
     .filter((tag, index, all) => tag && all.indexOf(tag) === index && !generic.has(tag.toLowerCase()))
@@ -158,7 +158,7 @@ function previewFrom(item: Item) {
 function previewCandidatesFrom(item: Item) {
   const metadata = item.ai_metadata;
   const candidates: string[] = [];
-  for (const candidate of [metadata?.preview_image_url, metadata?.thumbnail_url, metadata?.image_url, metadata?.og_image_url, metadata?.open_graph_image_url]) {
+  for (const candidate of [metadata?.preview_image_url, metadata?.thumbnail_url, metadata?.image_url, metadata?.og_image_url, metadata?.open_graph_image_url, metadata?.preview_url, metadata?.thumbnail, metadata?.image]) {
     if (typeof candidate === "string" && /^https?:\/\//i.test(candidate) && !candidates.includes(candidate)) candidates.push(candidate);
   }
   const source = item.original_url ?? item.canonical_url;
@@ -199,7 +199,7 @@ export function PersonalLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [viewFilter, setViewFilter] = useState<"all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas">("all");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(false);\n  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
 
@@ -376,9 +376,9 @@ export function PersonalLibrary() {
               <div className="media-card-copy">
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
-                {description && <p className="metadata-summary">{description}</p>}
+                {description && <p className="metadata-summary">{visibleDescription} {description.length > 180 && <button className="show-more-button" type="button" onClick={() => setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })}>{isExpanded ? "Show less" : "Show more"}</button>}</p>}
                 {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
-                {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
+                {addedTag && <span className="suggested-tag added-tag" title="Your note">{addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
               </div>
@@ -407,7 +407,7 @@ export function PersonalLibrary() {
                 </div>}
               </>;
             })()}
-            {selectedItem.user_note && <div className="detail-section"><span className="card-context-label">Added tag</span><p>{selectedItem.user_note}</p></div>}
+            {selectedItem.user_note && <div className="detail-section"><span className="card-context-label">Your note</span><p>{selectedItem.user_note}</p></div>}
             <div className="detail-section evidence-upload">
               <span className="detail-label">Add evidence</span>
               <p>Attach a screenshot, image, PDF, or recording when the original source is private or incomplete.</p>
