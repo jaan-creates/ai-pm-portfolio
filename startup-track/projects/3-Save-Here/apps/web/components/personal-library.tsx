@@ -38,7 +38,7 @@ function displayLabel(value: string | null | undefined) {
 }
 
 function cleanText(value: string | null | undefined) {
-  return String(value ?? "").replace(/\\n/g, " ").replace(/\s+/g, " ").trim();
+  return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replace(/\s+/g, " ").trim();
 }
 
 function sourceKind(domain: string | null | undefined, source: string | null | undefined) {
@@ -72,8 +72,14 @@ function cardTitle(item: Item, source: string, kind: string, description: string
 
 function usefulSummary(value: string) {
   const summary = cleanText(value);
-  if (!summary || /(?:^|\\s)(?:\\d[\\d,.]*\\s*)?(?:likes?|comments?|followers?)/i.test(summary)) return "";
-  if (/comment project below|will send you the full list|on October/i.test(summary)) return "";
+  if (!summary) return "";
+  const noisy = [
+    /\\b(?:likes?|comments?|followers?|views?|shares?)\\b/i,
+    /\\b(?:posted|published)\\s+on\\b/i,
+    /comment project below|will send you the full list/i,
+    /\\b\\d[\\d,.]*\\s*(?:likes?|comments?|views?)\\b/i,
+  ];
+  if (noisy.some((pattern) => pattern.test(summary))) return "";
   return summary;
 }
 
@@ -91,23 +97,43 @@ function matchExplanation(item: Item, query: string) {
 }
 function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas") {
   if (filter === "all") return true;
-  const intent = item.intent.toLowerCase();
-  const text = [item.title, item.user_note, item.content_type, ...(item.topics ?? []), item.ai_metadata?.preview_description].map(cleanText).join(" ").toLowerCase();
-  if (filter === "watch") return intent.includes("watch") || ["video", "reel", "podcast"].some((term) => text.includes(term));
-  if (filter === "read") return intent.includes("read") || ["article", "essay", "paper"].some((term) => text.includes(term));
-  if (filter === "recipes") return ["recipe", "cook", "dinner", "lunch", "breakfast"].some((term) => text.includes(term));
-  if (filter === "buy") return intent.includes("buy") || ["buy", "shop", "product", "price"].some((term) => text.includes(term));
-  if (filter === "places") return intent.includes("place") || ["place", "restaurant", "cafe", "hotel", "travel"].some((term) => text.includes(term));
-  return intent.includes("idea") || ["idea", "inspiration", "reference", "learn"].some((term) => text.includes(term));
-}
-
-function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
+  const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
+  const explicit = cleanText(item.intent).toLowerCase();
+  const text = [item.title, item.user_note, item.content_type, ...(item.topics ?? []), item.ai_metadata?.preview_description]
+    .map(cleanText).join(" ").toLowerCase();
+  const isExplicit = explicit && explicit !== "unknown" && explicit !== "unspecified";
+  if (filter === "watch") return Boolean(isExplicit && explicit.includes("watch")) || kind === "youtube" || (kind === "instagram" && item.content_type.toLowerCase().includes("reel")) || /\\b(?:video|reel|podcast)\\b/.test(text);
+  if (filter === "read") return Boolean(isExplicit && explicit.includes("read")) || (kind === "web" && /\\b(?:article|essay|paper|blog|documentation)\\b/.test(text));
+  if (filter === "recipes") return /\\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\\b/.test(text);
+  if (filter === "buy") return Boolean(isExplicit && explicit.includes("buy")) || /\\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\\b/.test(text);
+  if (filter === "places") return Boolean(isExplicit && explicit.includes("place")) || /\\b(?:place|restaurant|cafe|hotel|travel|location|destination)\\b/.test(text);
+  return Boolean(isExplicit && explicit.includes("idea")) || /\\b(?:idea|inspiration|reference|learn|project)\\b/.test(text);
+}\n\nfunction sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
   const value = domain || (source ? (() => { try { return new URL(source).hostname; } catch { return ""; } })() : "");
   return value.replace(/^www\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Saved link";
 }
 
 function initials(email: string) {
   return email.split("@")[0].slice(0, 2).toUpperCase() || "ME";
+}
+
+function derivedTags(item: Item, kind: string, format: string, description: string) {
+  const raw = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])]
+    .map(cleanText)
+    .filter(Boolean);
+  const text = [item.title, description, item.content_type, item.intent].map(cleanText).join(" ").toLowerCase();
+  const inferred = [
+    kind === "youtube" ? "video" : kind === "instagram" ? (item.content_type.toLowerCase().includes("reel") ? "reel" : "post") : "",
+    /\\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\\b/.test(text) ? "recipe" : "",
+    /\\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\\b/.test(text) ? "shopping" : "",
+    /\\b(?:travel|hotel|restaurant|cafe|destination|location)\\b/.test(text) ? "travel" : "",
+    item.intent && item.intent !== "unknown" ? displayLabel(item.intent) : "",
+  ];
+  const generic = new Set([kind, format.toLowerCase(), "saved link", "saved item", "article", "video", "reel", "post"]);
+  return [...raw, ...inferred]
+    .map(cleanText)
+    .filter((tag, index, all) => tag && all.indexOf(tag) === index && !generic.has(tag.toLowerCase()))
+    .slice(0, 6);
 }
 
 function usefulFact(item: Item) {
@@ -338,10 +364,7 @@ export function PersonalLibrary() {
           const description = usefulSummary(previewDescription);
           const title = cardTitle(item, source, kind, description);
           const addedTag = cleanText(item.user_note);
-          const topics = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])]
-            .map(cleanText)
-            .filter((topic, index, all) => topic && all.indexOf(topic) === index && ![source.toLowerCase(), format.toLowerCase(), source.toLowerCase() + " " + format.toLowerCase()].includes(topic.toLowerCase()))
-            .slice(0, addedTag ? 5 : 6);
+          const topics = derivedTags(item, kind, format, description);
           const fact = usefulFact(item);
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
