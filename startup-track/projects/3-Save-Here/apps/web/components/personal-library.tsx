@@ -368,6 +368,8 @@ export function PersonalLibrary() {
           const title = cardTitle(item, source, kind, description);
           const addedTag = cleanText(item.user_note);
           const topics = derivedTags(item, kind, format, description);
+          const isExpanded = expandedItems.has(item.id);
+          const visibleDescription = isExpanded || description.length <= 180 ? description : `${description.slice(0, 180).trimEnd()}…`;
           const fact = usefulFact(item);
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
