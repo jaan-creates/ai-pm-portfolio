@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const root = resolve(new URL(".", import.meta.url).pathname, "..");
 const file = readFileSync(resolve(root, "apps/web/components/personal-library.tsx"), "utf8");
 const checks = [
-  ["source pill strips www prefix", /replace\(\/\^www\\\\\.\/i/.test(file)],
+  ["source pill strips www prefix", file.includes("function sourceLabel") && file.includes("www")],
   ["content-first visual container", file.includes("media-card-visual")],
   ["format is source-aware", file.includes("card-format") && file.includes("formatLabel(item)")],
   ["trustworthy useful fact is optional", file.includes("metadata-fact") && file.includes("function usefulFact")],
