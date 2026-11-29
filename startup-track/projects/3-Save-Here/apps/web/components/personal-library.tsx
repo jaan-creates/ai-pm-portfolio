@@ -367,7 +367,7 @@ export function PersonalLibrary() {
       <div className="personal-grid">
         {filtered.map((item) => {
           const url = item.original_url ?? item.canonical_url;
-          const previewUrl = previewFrom(item);\n          const previewCandidates = previewCandidatesFrom(item);
+          const previewCandidates = previewCandidatesFrom(item);
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
           const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
           const format = formatLabel(item);
