@@ -337,9 +337,7 @@ export function PersonalLibrary() {
                 {!previewUrl && <><Sparkles size={26} /><span>{title}</span><small>Source preserved · preview unavailable</small></>}
               </div>
               <div className="media-card-copy">
-                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source}</span></div>
-                <div className="card-format">{formatLabel(item)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
-                {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{cleanTitle || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
+                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
                 {description && <p className="metadata-summary">{description}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
