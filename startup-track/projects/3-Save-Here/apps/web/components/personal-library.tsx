@@ -77,6 +77,18 @@ function usefulSummary(value: string) {
   return summary;
 }
 
+function matchExplanation(item: Item, query: string) {
+  const value = cleanText(query).toLowerCase();
+  if (!value) return "";
+  const note = cleanText(item.user_note).toLowerCase();
+  const title = cleanText(item.title).toLowerCase();
+  const description = cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "").toLowerCase();
+  if (note.includes(value)) return "Matched in your note";
+  if (title.includes(value)) return "Matched in the title";
+  if (description.includes(value)) return "Matched in extracted context";
+  if (item.source_domain?.toLowerCase().includes(value)) return "Matched in the source";
+  return "Searched title, note, source, and extracted context";
+}
 function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas") {
   if (filter === "all") return true;
   const intent = item.intent.toLowerCase();
@@ -339,7 +351,7 @@ export function PersonalLibrary() {
               <div className="media-card-copy">
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
-                {description && <p className="metadata-summary">{description}</p>}
+                {description && <p className="metadata-summary">{description}</p>}\n                {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
