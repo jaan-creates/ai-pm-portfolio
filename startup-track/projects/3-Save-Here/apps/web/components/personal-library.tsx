@@ -212,6 +212,7 @@ export function PersonalLibrary() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const [serverMatchIds, setServerMatchIds] = useState<Set<string> | null>(null);
 
   const loadItems = useCallback(async () => {
     if (!supabase) return;
@@ -244,11 +245,35 @@ export function PersonalLibrary() {
     awaiting: items.filter((item) => item.status === "pending").length,
   }), [items]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => {
+    const value = query.trim();
+    if (value.length < 2) {
+      setServerMatchIds(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data: sessionData } = await supabase?.auth.getSession() ?? { data: { session: null } };
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) return;
+        const response = await fetch("/v1/search", { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: value }) });
+        if (!response.ok) return;
+        const payload = await response.json() as { results?: Array<{ id: string }> };
+        if (!cancelled) setServerMatchIds(new Set((payload.results ?? []).map((result) => result.id)));
+      } catch {
+        // Local filtering remains the safe fallback when server recall is unavailable.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [query, supabase]);
+
   const filtered = useMemo(() => {
     const value = query.trim().toLowerCase();
     return items.filter((item) => {
       const matchesStatus = matchesIntent(item, viewFilter);
-      const matchesQuery = !value || [
+      const localMatch = [
         item.title,
         item.user_note,
         item.source_domain,
@@ -256,10 +281,13 @@ export function PersonalLibrary() {
         item.content_type,
         item.intent,
         ...(item.topics ?? []),
-      ].some((field) => field?.toLowerCase().includes(value));
+        typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "",
+        ...(Array.isArray(item.ai_metadata?.suggested_tags) ? item.ai_metadata.suggested_tags : []),
+      ].some((field) => String(field ?? "").toLowerCase().includes(value));
+      const matchesQuery = !value || (serverMatchIds ? serverMatchIds.has(item.id) : localMatch);
       return matchesStatus && matchesQuery;
     });
-  }, [items, query, viewFilter]);
+  }, [items, query, serverMatchIds, viewFilter]);
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
