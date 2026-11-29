@@ -217,7 +217,9 @@ export async function enrichCapturedItem(
     metadata_fetched_at: new Date().toISOString(),
   };
   const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;
-  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;\n  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;\n  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
+  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;
+  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;
+  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
   const nextSearch = [nextTitle, metadata.description, item.user_note, item.search_document].filter(Boolean).join("\n");
   const { error: updateError } = await client
     .from("items")
