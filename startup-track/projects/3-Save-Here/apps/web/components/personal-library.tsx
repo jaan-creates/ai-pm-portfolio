@@ -74,10 +74,10 @@ function usefulSummary(value: string) {
   const summary = cleanText(value);
   if (!summary) return "";
   const noisy = [
-    /\\b(?:likes?|comments?|followers?|views?|shares?)\\b/i,
-    /\\b(?:posted|published)\\s+on\\b/i,
+    /\b(?:likes?|comments?|followers?|views?|shares?)\b/i,
+    /\b(?:posted|published)\\s+on\b/i,
     /comment project below|will send you the full list/i,
-    /\\b\\d[\\d,.]*\\s*(?:likes?|comments?|views?)\\b/i,
+    /\b\\d[\\d,.]*\\s*(?:likes?|comments?|views?)\b/i,
   ];
   if (noisy.some((pattern) => pattern.test(summary))) return "";
   return summary;
@@ -102,13 +102,15 @@ function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" 
   const text = [item.title, item.user_note, item.content_type, ...(item.topics ?? []), item.ai_metadata?.preview_description]
     .map(cleanText).join(" ").toLowerCase();
   const isExplicit = explicit && explicit !== "unknown" && explicit !== "unspecified";
-  if (filter === "watch") return Boolean(isExplicit && explicit.includes("watch")) || kind === "youtube" || (kind === "instagram" && item.content_type.toLowerCase().includes("reel")) || /\\b(?:video|reel|podcast)\\b/.test(text);
-  if (filter === "read") return Boolean(isExplicit && explicit.includes("read")) || (kind === "web" && /\\b(?:article|essay|paper|blog|documentation)\\b/.test(text));
-  if (filter === "recipes") return /\\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\\b/.test(text);
-  if (filter === "buy") return Boolean(isExplicit && explicit.includes("buy")) || /\\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\\b/.test(text);
-  if (filter === "places") return Boolean(isExplicit && explicit.includes("place")) || /\\b(?:place|restaurant|cafe|hotel|travel|location|destination)\\b/.test(text);
-  return Boolean(isExplicit && explicit.includes("idea")) || /\\b(?:idea|inspiration|reference|learn|project)\\b/.test(text);
-}\n\nfunction sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
+  if (filter === "watch") return Boolean(isExplicit && explicit.includes("watch")) || kind === "youtube" || (kind === "instagram" && item.content_type.toLowerCase().includes("reel")) || /\b(?:video|reel|podcast)\b/.test(text);
+  if (filter === "read") return Boolean(isExplicit && explicit.includes("read")) || (kind === "web" && /\b(?:article|essay|paper|blog|documentation)\b/.test(text));
+  if (filter === "recipes") return /\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\b/.test(text);
+  if (filter === "buy") return Boolean(isExplicit && explicit.includes("buy")) || /\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\b/.test(text);
+  if (filter === "places") return Boolean(isExplicit && explicit.includes("place")) || /\b(?:place|restaurant|cafe|hotel|travel|location|destination)\b/.test(text);
+  return Boolean(isExplicit && explicit.includes("idea")) || /\b(?:idea|inspiration|reference|learn|project)\b/.test(text);
+}
+
+function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
   const value = domain || (source ? (() => { try { return new URL(source).hostname; } catch { return ""; } })() : "");
   return value.replace(/^www\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Saved link";
 }
@@ -124,9 +126,9 @@ function derivedTags(item: Item, kind: string, format: string, description: stri
   const text = [item.title, description, item.content_type, item.intent].map(cleanText).join(" ").toLowerCase();
   const inferred = [
     kind === "youtube" ? "video" : kind === "instagram" ? (item.content_type.toLowerCase().includes("reel") ? "reel" : "post") : "",
-    /\\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\\b/.test(text) ? "recipe" : "",
-    /\\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\\b/.test(text) ? "shopping" : "",
-    /\\b(?:travel|hotel|restaurant|cafe|destination|location)\\b/.test(text) ? "travel" : "",
+    /\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\b/.test(text) ? "recipe" : "",
+    /\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\b/.test(text) ? "shopping" : "",
+    /\b(?:travel|hotel|restaurant|cafe|destination|location)\b/.test(text) ? "travel" : "",
     item.intent && item.intent !== "unknown" ? displayLabel(item.intent) : "",
   ];
   const generic = new Set([kind, format.toLowerCase(), "saved link", "saved item", "article", "video", "reel", "post"]);
@@ -374,7 +376,8 @@ export function PersonalLibrary() {
               <div className="media-card-copy">
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
-                {description && <p className="metadata-summary">{description}</p>}\n                {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
+                {description && <p className="metadata-summary">{description}</p>}
+                {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
