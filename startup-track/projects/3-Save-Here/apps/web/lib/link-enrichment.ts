@@ -83,7 +83,7 @@ export function isSafePublicUrl(value: string) {
   try {
     const url = new URL(value);
     const hostname = url.hostname.toLowerCase();
-    (url.protocol === "https:" || url.protocol === "http:") && !isPrivateHostname(hostname) && !isPrivateIp(hostname);
+    return (url.protocol === "https:" || url.protocol === "http:") && !isPrivateHostname(hostname) && !isPrivateIp(hostname);
   } catch {
     return false;
   }
