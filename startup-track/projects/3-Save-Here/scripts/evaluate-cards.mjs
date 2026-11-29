@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const root = resolve(new URL(".", import.meta.url).pathname, "..");
+const file = readFileSync(resolve(root, "apps/web/components/personal-library.tsx"), "utf8");
+const checks = [
+  ["source pill strips www prefix", /replace\(\/\^www\\\\\.\/i/.test(file)],
+  ["content-first visual container", file.includes("media-card-visual")],
+  ["format is shown separately from source", file.includes("card-format")],
+  ["trustworthy useful fact is optional", file.includes("metadata-fact") && file.includes("function usefulFact")],
+  ["derived tags are bounded", file.includes("slice(0, addedTag ? 5 : 6)") && file.includes("Derived tags")],
+  ["user-added context is distinguished", file.includes("Added: {addedTag}") && file.includes("added-tag")],
+  ["open graph preview candidates are supported", file.includes("og_image_url") && file.includes("open_graph_image_url")],
+  ["YouTube thumbnail fallback is supported", file.includes("img.youtube.com/vi/") && file.includes("maxresdefault.jpg")],
+  ["blocked sources get a semantic fallback", file.includes("Source preserved · preview unavailable")],
+  ["cards remain keyboard/clickable", file.includes('role={url ? "link" : undefined}') && file.includes("onKeyDown")],
+  ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
+];
+const rows = checks.map(([id, passed]) => ({ id, passed }));
+const passed = rows.filter((row) => row.passed).length;
+const result = { total: rows.length, passed, failed: rows.length - passed, rows };
+if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
+else {
+  console.log(`Card anatomy evaluation: ${passed}/${rows.length} passed (${Math.round((passed / rows.length) * 100)}%)`);
+  for (const row of rows) console.log(`${row.passed ? "PASS" : "FAIL"} ${row.id}`);
+}
+if (result.failed > 0) process.exitCode = 1;

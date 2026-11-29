@@ -46,6 +46,19 @@ function initials(email: string) {
   return email.split("@")[0].slice(0, 2).toUpperCase() || "ME";
 }
 
+function usefulFact(item: Item) {
+  const metadata = item.ai_metadata ?? {};
+  const candidates = [
+    typeof metadata.duration_text === "string" ? metadata.duration_text : null,
+    typeof metadata.duration === "string" ? metadata.duration : null,
+    typeof metadata.read_time === "string" ? metadata.read_time : null,
+    typeof metadata.read_time_minutes === "number" ? `${metadata.read_time_minutes} min read` : null,
+    typeof metadata.price === "string" ? metadata.price : null,
+    typeof metadata.hours === "string" ? metadata.hours : null,
+  ];
+  return candidates.find((value) => value?.trim())?.trim() ?? "";
+}
+
 function previewFrom(item: Item) {
   return previewCandidatesFrom(item)[0] ?? null;
 }
@@ -259,6 +272,7 @@ export function PersonalLibrary() {
           const topics = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])].filter((topic, index, all) => topic && all.indexOf(topic) === index).slice(0, addedTag ? 5 : 6);
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
           const previewDescription = typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description.trim() : "";
+          const fact = usefulFact(item);
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
               <div className={previewUrl ? "media-card-visual has-preview" : "media-card-visual visual-fallback"} style={previewUrl ? { backgroundImage: `url("${previewUrl}")` } : undefined}>
@@ -266,10 +280,11 @@ export function PersonalLibrary() {
               </div>
               <div className="media-card-copy">
                 <div className="card-source">{source}</div>
+                <div className="card-format">{displayLabel(item.content_type)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
                 {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{item.title?.trim() || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
-                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
+                {fact && <p className="metadata-fact">{fact}</p>}\n                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
-                {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag" key={topic}>{topic}</span>)}</div>}
+                {topics.length > 0 && <div className="suggested-tags" aria-label="Derived tags"><span className="tag-group-label">Derived</span>{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{topic}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
               </div>
             </article>
