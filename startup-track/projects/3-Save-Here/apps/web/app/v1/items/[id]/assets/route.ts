@@ -69,3 +69,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await admin.client.from("item_events").insert({ owner_id: authData.user.id, item_id: id, event_type: "captured", metadata: { asset_id: asset.id, role: asset.role, enrichment_queued: !jobError } });
   return NextResponse.json({ asset, enrichment_queued: !jobError }, { status: 201 });
 }
+
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  if (!token) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  const admin = createAdminClient();
+  if (!admin) return NextResponse.json({ error: "Server configuration unavailable" }, { status: 503 });
+  const { data: authData, error: authError } = await admin.client.auth.getUser(token);
+  if (authError || !authData.user) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  const { id } = await params;
+  const { data: assets, error } = await admin.client.from("assets")
+    .select("id,item_id,role,mime_type,byte_size,storage_bucket,storage_path,retention_class,purge_after,created_at")
+    .eq("item_id", id).eq("owner_id", authData.user.id).order("created_at", { ascending: true });
+  if (error) return NextResponse.json({ error: "Could not load evidence" }, { status: 500 });
+  const enriched = await Promise.all((assets ?? []).map(async (asset) => {
+    const { data: signed } = await admin.client.storage.from(asset.storage_bucket).createSignedUrl(asset.storage_path, 3600);
+    return { ...asset, signed_url: signed?.signedUrl ?? null };
+  }));
+  return NextResponse.json({ assets: enriched });
+}
