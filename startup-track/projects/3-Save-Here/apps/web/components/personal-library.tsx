@@ -56,11 +56,11 @@ function decodeHtmlEntities(value: string) {
       .replace(/&#39;|&#x27;|&apos;/gi, "'")
       .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
         const codePoint = Number.parseInt(hex, 16);
-        return Number.isValidInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
       })
       .replace(/&#(\d+);/g, (_, decimal: string) => {
         const codePoint = Number.parseInt(decimal, 10);
-        return Number.isValidInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
       })
       .replace(/&lt;/gi, "<")
       .replace(/&gt;/gi, ">")
