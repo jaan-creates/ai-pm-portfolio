@@ -57,6 +57,26 @@ function formatLabel(item: Item) {
   return displayLabel(item.content_type);
 }
 
+function cardTitle(item: Item, source: string, kind: string, description: string) {
+  const metadata = item.ai_metadata ?? {};
+  const candidates = [metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
+  const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
+  const meaningful = candidates.map((value) => cleanText(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()));
+  if (meaningful) return meaningful;
+  if (kind === "youtube") return "Saved YouTube video";
+  if (kind === "instagram") return "Saved Instagram post";
+  if (kind === "x") return "Saved X post";
+  if (item.content_type.toLowerCase().includes("article")) return "Saved article";
+  return "Saved item";
+}
+
+function usefulSummary(value: string) {
+  const summary = cleanText(value);
+  if (!summary || /(?:^|\\s)(?:\\d[\\d,.]*\\s*)?(?:likes?|comments?|followers?)/i.test(summary)) return "";
+  if (/comment project below|will send you the full list|on October/i.test(summary)) return "";
+  return summary;
+}
+
 function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas") {
   if (filter === "all") return true;
   const intent = item.intent.toLowerCase();
@@ -299,25 +319,27 @@ export function PersonalLibrary() {
         {filtered.map((item) => {
           const url = item.original_url ?? item.canonical_url;
           const previewUrl = previewFrom(item);
-          const cleanTitle = cleanText(item.title);
-          const hasTitle = Boolean(cleanTitle);
-          const addedTag = cleanText(item.user_note);
-          const topics = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])].filter((topic, index, all) => topic && all.indexOf(topic) === index).slice(0, addedTag ? 5 : 6);
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
           const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
+          const format = formatLabel(item);
           const previewDescription = cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "");
+          const description = usefulSummary(previewDescription);
+          const title = cardTitle(item, source, kind, description);
+          const addedTag = cleanText(item.user_note);
+          const topics = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])]
+            .map(cleanText)
+            .filter((topic, index, all) => topic && all.indexOf(topic) === index && ![source.toLowerCase(), format.toLowerCase(), source.toLowerCase() + " " + format.toLowerCase()].includes(topic.toLowerCase()))
+            .slice(0, addedTag ? 5 : 6);
           const fact = usefulFact(item);
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
               <div className={previewUrl ? "media-card-visual has-preview" : "media-card-visual visual-fallback"} style={previewUrl ? { backgroundImage: `url("${previewUrl}")` } : undefined}>
-                {!previewUrl && <><Sparkles size={26} /><span>{hasTitle ? cleanTitle : source}</span><small>Source preserved · preview unavailable</small></>}
+                {!previewUrl && <><Sparkles size={26} /><span>{title}</span><small>Source preserved · preview unavailable</small></>}
               </div>
               <div className="media-card-copy">
-                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source}</span></div>
-                <div className="card-format">{formatLabel(item)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
-                {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{cleanTitle || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
+                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
-                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
+                {description && <p className="metadata-summary">{description}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
