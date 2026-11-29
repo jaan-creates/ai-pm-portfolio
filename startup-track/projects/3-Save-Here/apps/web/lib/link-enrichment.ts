@@ -83,8 +83,7 @@ export function isSafePublicUrl(value: string) {
   try {
     const url = new URL(value);
     const hostname = url.hostname.toLowerCase();
-    const allowedHost = [...SAFE_METADATA_HOSTS].some((host) => hostname === host || hostname.endsWith(`.${host}`));
-    return allowedHost && (url.protocol === "https:" || url.protocol === "http:") && !isPrivateHostname(hostname) && !isPrivateIp(hostname);
+    return (url.protocol === "https:" || url.protocol === "http:") && !isPrivateHostname(hostname) && !isPrivateIp(hostname);
   } catch {
     return false;
   }
@@ -182,6 +181,19 @@ async function requestPublicHtml(url: string, redirectsLeft = 3): Promise<{ html
   });
 }
 
+function deterministicMetadata(sourceUrl: string): LinkMetadata | null {
+  try {
+    const url = new URL(sourceUrl);
+    const isYouTube = url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com") || url.hostname === "youtu.be";
+    if (!isYouTube) return null;
+    const videoId = url.hostname === "youtu.be" ? url.pathname.slice(1) : url.searchParams.get("v") ?? url.pathname.match(/\/(?:shorts|embed)\/([^/?]+)/)?.[1];
+    if (!videoId) return null;
+    return { title: null, description: null, imageUrl: "https://img.youtube.com/vi/" + videoId + "/hqdefault.jpg" };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchMetadata(url: string) {
   const result = await requestPublicHtml(url);
   return result ? extractLinkMetadata(result.html, result.finalUrl) : null;
@@ -194,7 +206,7 @@ export async function enrichCapturedItem(
   sourceUrl: string | null,
 ): Promise<boolean> {
   if (!sourceUrl) return false;
-  const metadata = await fetchMetadata(sourceUrl);
+  const metadata = (await fetchMetadata(sourceUrl)) ?? deterministicMetadata(sourceUrl);
   if (!metadata || (!metadata.title && !metadata.description && !metadata.imageUrl)) return false;
 
   const { data: item } = await client
