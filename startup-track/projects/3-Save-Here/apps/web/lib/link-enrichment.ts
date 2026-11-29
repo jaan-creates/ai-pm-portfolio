@@ -41,6 +41,20 @@ function decodeEntities(value: string) {
     .trim();
 }
 
+
+function normalizeExtractedText(value: string) {
+  return decodeEntities(value)
+    .replaceAll("\\n", " ")
+    .replaceAll("\n", " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isGenericTitle(value: string | null) {
+  if (!value) return true;
+  return new Set(["youtube", "instagram", "x", "twitter", "video", "reel", "post", "article", "saved item", "saved link"]).has(normalizeExtractedText(value).toLowerCase());
+}
+
 function metaContent(html: string, name: string) {
   const pattern = new RegExp(
     `<meta[^>]+(?:property|name)=[\\\"']${name}[\\\"'][^>]+content=[\\\"']([^\\\"']*)[\\\"'][^>]*>`,
@@ -113,7 +127,7 @@ export function extractLinkMetadata(html: string, sourceUrl: string): LinkMetada
   }
   return {
     title: title ? title.slice(0, 300) : null,
-    description: description ? description.slice(0, 600) : null,
+    description: description ? description.slice(0, 1200) : null,
     imageUrl,
   };
 }
@@ -202,10 +216,10 @@ export async function enrichCapturedItem(
     ...(metadata.description ? { preview_description: metadata.description } : {}),
     ...(metadata.imageUrl ? { preview_image_url: metadata.imageUrl } : {}),
     suggested_tags: suggestedTags,
-    metadata_source: "public_page",
+    metadata_source: "public_page",\n    source_kind: new URL(sourceUrl).hostname.includes("youtube") || new URL(sourceUrl).hostname === "youtu.be" ? "youtube" : new URL(sourceUrl).hostname.includes("instagram") ? "instagram" : new URL(sourceUrl).hostname === "x.com" || new URL(sourceUrl).hostname.endsWith(".twitter.com") ? "x" : "web",
     metadata_fetched_at: new Date().toISOString(),
   };
-  const nextTitle = item.title ?? metadata.title;
+  const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;\n  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;\n  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;\n  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
   const nextSearch = [nextTitle, metadata.description, item.user_note, item.search_document].filter(Boolean).join("\n");
   const { error: updateError } = await client
     .from("items")
