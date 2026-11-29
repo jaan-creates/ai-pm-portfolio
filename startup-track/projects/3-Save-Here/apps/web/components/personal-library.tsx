@@ -41,6 +41,14 @@ function cleanText(value: string | null | undefined) {
   return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replaceAll("&#x27;", "'").replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim();
 }
 
+function stripSocialPrefix(value: string) {
+  return cleanText(value)
+    .replace(/^charcha(?:\s+media)?\s+on\s+instagram\s*:?\s*/i, "")
+    .replace(/^[\w.@-]+\s+on\s+[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\s*:\s*/i, "")
+    .replace(/^here[$#]x?27;s\s*/i, "")
+    .trim();
+}
+
 function sourceKind(domain: string | null | undefined, source: string | null | undefined) {
   const value = (domain || source || "").toLowerCase();
   if (value.includes("youtube") || value.includes("youtu.be")) return "youtube";
@@ -61,7 +69,7 @@ function cardTitle(item: Item, source: string, kind: string, description: string
   const metadata = item.ai_metadata ?? {};
   const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
   const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
-  const meaningful = candidates.map((value) => cleanText(typeof value === "string" ? value : "").replace(/^charcha(?:\\s+media)?\\s+on\\s+instagram\\s*:?\\s*/i, "").trim()).find((value) => value && !generic.has(value.toLowerCase()));
+  const meaningful = candidates.map((value) => stripSocialPrefix(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()));
   if (meaningful) return meaningful;
   if (kind === "youtube") return "Saved YouTube video";
   if (kind === "instagram") return "Saved Instagram post";
@@ -71,7 +79,7 @@ function cardTitle(item: Item, source: string, kind: string, description: string
 }
 
 function usefulSummary(value: string) {
-  const summary = cleanText(value);
+  const summary = stripSocialPrefix(value);
   if (!summary) return "";
   const noisy = [
     /\b(?:likes?|comments?|followers?|views?|shares?)\b/i,
@@ -359,7 +367,7 @@ export function PersonalLibrary() {
       <div className="personal-grid">
         {filtered.map((item) => {
           const url = item.original_url ?? item.canonical_url;
-          const previewUrl = previewFrom(item);
+          const previewCandidates = previewCandidatesFrom(item);
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
           const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
           const format = formatLabel(item);
@@ -372,10 +380,8 @@ export function PersonalLibrary() {
           const visibleDescription = isExpanded || description.length <= 180 ? description : `${description.slice(0, 180).trimEnd()}…`;
           const fact = usefulFact(item);
           return (
-            <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
-              <div className={previewUrl ? "media-card-visual has-preview" : "media-card-visual visual-fallback"} style={previewUrl ? { backgroundImage: `url("${previewUrl}")` } : undefined}>
-                {!previewUrl && <><Sparkles size={26} /><span>{title}</span><small>Source preserved · preview unavailable</small></>}
-              </div>
+            <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
+              <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
               <div className="media-card-copy">
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
                 {fact && <p className="metadata-fact">{fact}</p>}
@@ -383,7 +389,6 @@ export function PersonalLibrary() {
                 {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title="Your note">{addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
-                <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
               </div>
             </article>
           );
@@ -396,7 +401,7 @@ export function PersonalLibrary() {
             <button className="icon-button detail-close" onClick={() => setSelectedItem(null)} aria-label="Close details"><X size={17} /></button>
             <p className="kicker">Saved detail</p>
             {(() => {
-              const detailTitle = cleanText(selectedItem.title) || (typeof selectedItem.ai_metadata?.preview_description === "string" ? selectedItem.ai_metadata.preview_description.split(/[.!?]/)[0].trim() : "") || selectedItem.source_domain || "Saved item";
+              const detailTitle = stripSocialPrefix(selectedItem.title || "") || (typeof selectedItem.ai_metadata?.preview_description === "string" ? stripSocialPrefix(selectedItem.ai_metadata.preview_description.split(/[.!?]/)[0]) : "") || selectedItem.source_domain || "Saved item";
               const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url;
               const detailCandidates = previewCandidatesFrom(selectedItem);
               return <>
