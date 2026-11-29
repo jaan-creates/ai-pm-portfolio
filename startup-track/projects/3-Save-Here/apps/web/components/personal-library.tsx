@@ -71,7 +71,7 @@ function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" 
 
 function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
   const value = domain || (source ? (() => { try { return new URL(source).hostname; } catch { return ""; } })() : "");
-  return value.replace(/^www\\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()) || "Saved link";
+  return value.replace(/^www\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Saved link";
 }
 
 function initials(email: string) {
