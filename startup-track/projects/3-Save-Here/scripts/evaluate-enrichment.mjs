@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const file = readFileSync(resolve(new URL(".", import.meta.url).pathname, "../apps/web/lib/link-enrichment.ts"), "utf8");
+const route = readFileSync(resolve(new URL(".", import.meta.url).pathname, "../apps/web/app/v1/captures/route.ts"), "utf8");
 const checks = [
   ["public URL validation blocks private hosts", file.includes("isPrivateHostname") && file.includes("isPrivateIp")],
   ["generic host metadata is allowed after DNS checks", file.includes("return (url.protocol === \"https:\" || url.protocol === \"http:\")")],
