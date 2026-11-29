@@ -75,9 +75,9 @@ function usefulSummary(value: string) {
   if (!summary) return "";
   const noisy = [
     /\b(?:likes?|comments?|followers?|views?|shares?)\b/i,
-    /\b(?:posted|published)\\s+on\b/i,
+    /\b(?:posted|published)\s+on\b/i,
     /comment project below|will send you the full list/i,
-    /\b\\d[\\d,.]*\\s*(?:likes?|comments?|views?)\b/i,
+    /\b\d[\d,.]*\s*(?:likes?|comments?|views?)\b/i,
   ];
   if (noisy.some((pattern) => pattern.test(summary))) return "";
   return summary;
