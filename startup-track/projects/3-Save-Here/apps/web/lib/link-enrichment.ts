@@ -23,10 +23,6 @@ export function deriveSuggestedTags(sourceUrl: string, title: string | null, des
   const url = new URL(sourceUrl);
   const haystack = [title, description, url.pathname].filter(Boolean).join(" ");
   const tags = new Set<string>();
-  if (url.hostname.includes("instagram.com")) tags.add(url.pathname.includes("/reel/") ? "Instagram Reel" : "Instagram");
-  else if (url.hostname === "x.com" || url.hostname.endsWith(".twitter.com")) tags.add("X post");
-  else if (url.hostname.includes("youtube.com") || url.hostname === "youtu.be") tags.add("Video");
-  else tags.add("Web page");
   for (const [tag, pattern] of TAG_RULES) if (pattern.test(haystack)) tags.add(tag);
   return [...tags].slice(0, 5);
 }
