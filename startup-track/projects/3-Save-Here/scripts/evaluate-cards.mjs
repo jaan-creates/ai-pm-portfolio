@@ -19,6 +19,7 @@ const checks = [
   ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
   ["source icons identify platforms", file.includes("<Youtube") && file.includes("<Instagram") && file.includes("<Twitter")],
   ["escaped newline artifacts are cleaned", file.includes("function cleanText") && !file.includes("}\\\\n")],
+  ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],
 ];
 const rows = checks.map(([id, passed]) => ({ id, passed }));
 const passed = rows.filter((row) => row.passed).length;

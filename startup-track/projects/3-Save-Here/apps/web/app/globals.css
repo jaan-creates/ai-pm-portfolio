@@ -803,3 +803,6 @@ button {
 
 /* SR-64: keep source icon and label aligned without collision. */
 .card-source{display:flex;align-items:center;gap:7px;min-height:18px;line-height:1.2}.card-source svg{flex:0 0 auto}.card-source span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card-format{display:none}
+
+
+.match-explanation{margin:9px 0 0;color:#8f9e8b;font-size:10px;line-height:1.35}
