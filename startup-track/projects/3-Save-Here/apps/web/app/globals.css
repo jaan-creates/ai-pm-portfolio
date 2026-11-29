@@ -811,3 +811,6 @@ button {
 /* User context is warm; system-derived tags use the library accent. */
 .added-tag{color:#f3dfae!important;background:rgba(243,183,88,.14)!important;border-color:rgba(243,183,88,.34)!important}
 .derived-tag{color:#d8ef86!important;background:rgba(203,229,106,.12)!important;border-color:rgba(203,229,106,.28)!important}
+
+
+.show-more-button{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;padding:0 0 0 4px;cursor:pointer;white-space:nowrap}.show-more-button:hover{text-decoration:underline}
