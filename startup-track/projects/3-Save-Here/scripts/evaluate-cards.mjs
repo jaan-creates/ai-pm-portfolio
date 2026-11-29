@@ -19,7 +19,10 @@ const checks = [
   ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
   ["source icons identify platforms", file.includes("<Youtube") && file.includes("<Instagram") && file.includes("<Twitter")],
   ["escaped newline artifacts are cleaned", file.includes("replaceAll(\\"\\\\\\\\n\\", \\" \")") && file.includes("replaceAll(\\"\\n\\", \\" \")")],
-  ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],\n  ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],\n  ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes("kind === \\"youtube\\"")],\n  ["derived tags have a fallback", file.includes("function derivedTags") && file.includes("suggested_tags")],
+  ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],
+  ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],
+  ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes("kind === \\"youtube\\"")],
+  ["derived tags have a fallback", file.includes("function derivedTags") && file.includes("suggested_tags")],
 ];
 const rows = checks.map(([id, passed]) => ({ id, passed }));
 const passed = rows.filter((row) => row.passed).length;
