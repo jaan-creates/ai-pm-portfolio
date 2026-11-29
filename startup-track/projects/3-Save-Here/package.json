@@ -12,9 +12,10 @@
     "eval:auth": "node scripts/evaluate-auth.mjs",
     "eval:recall": "node scripts/evaluate-recall.mjs",
     "eval:evidence": "node scripts/evaluate-evidence.mjs",
+    "eval:cards": "node scripts/evaluate-cards.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check": "pnpm security:public && pnpm lint && pnpm typecheck && pnpm test && pnpm eval:auth && pnpm eval:recall && pnpm eval:evidence && pnpm build"
+    "check": "pnpm security:public && pnpm lint && pnpm typecheck && pnpm test && pnpm eval:auth && pnpm eval:recall && pnpm eval:evidence && pnpm eval:cards && pnpm build"
   },
   "devDependencies": {
     "eslint": "9.39.1",
