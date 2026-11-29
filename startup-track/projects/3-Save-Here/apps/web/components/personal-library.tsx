@@ -207,7 +207,8 @@ export function PersonalLibrary() {
   const [error, setError] = useState<string | null>(null);
   const [viewFilter, setViewFilter] = useState<"all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas">("all");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
-  const [uploading, setUploading] = useState(false);\n  const [rerunningItemId, setRerunningItemId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [rerunningItemId, setRerunningItemId] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
@@ -400,7 +401,9 @@ export function PersonalLibrary() {
           const isExpanded = expandedItems.has(item.id);
           const visibleDescription = isExpanded || description.length <= 180 ? description : `${description.slice(0, 180).trimEnd()}…`;
           const fact = usefulFact(item);
-          const processingState = cleanText(item.processing_status).toLowerCase();\n          const enrichmentPending = processingState === "pending" || processingState === "processing";\n          const enrichmentFailed = processingState === "failed" || processingState === "error";
+          const processingState = cleanText(item.processing_status).toLowerCase();
+          const enrichmentPending = processingState === "pending" || processingState === "processing";
+          const enrichmentFailed = processingState === "failed" || processingState === "error";
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
               <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
