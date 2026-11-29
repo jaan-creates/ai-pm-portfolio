@@ -4,7 +4,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, LogOut, Search, Settings2, Sparkles, X } from "lucide-react";
+import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 type AiMetadata = {
@@ -37,9 +37,41 @@ function displayLabel(value: string | null | undefined) {
   return value ? value.replaceAll("_", " ") : "Saved link";
 }
 
+function cleanText(value: string | null | undefined) {
+  return String(value ?? "").replace(/\\n/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function sourceKind(domain: string | null | undefined, source: string | null | undefined) {
+  const value = (domain || source || "").toLowerCase();
+  if (value.includes("youtube") || value.includes("youtu.be")) return "youtube";
+  if (value.includes("instagram")) return "instagram";
+  if (value.includes("twitter") || value.includes("x.com")) return "x";
+  return "web";
+}
+
+function formatLabel(item: Item) {
+  const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
+  if (kind === "youtube") return "Video";
+  if (kind === "instagram") return item.content_type.toLowerCase().includes("reel") ? "Reel" : "Post";
+  if (kind === "x") return "Post";
+  return displayLabel(item.content_type);
+}
+
+function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas") {
+  if (filter === "all") return true;
+  const intent = item.intent.toLowerCase();
+  const text = [item.title, item.user_note, item.content_type, ...(item.topics ?? []), item.ai_metadata?.preview_description].map(cleanText).join(" ").toLowerCase();
+  if (filter === "watch") return intent.includes("watch") || ["video", "reel", "podcast"].some((term) => text.includes(term));
+  if (filter === "read") return intent.includes("read") || ["article", "essay", "paper"].some((term) => text.includes(term));
+  if (filter === "recipes") return ["recipe", "cook", "dinner", "lunch", "breakfast"].some((term) => text.includes(term));
+  if (filter === "buy") return intent.includes("buy") || ["buy", "shop", "product", "price"].some((term) => text.includes(term));
+  if (filter === "places") return intent.includes("place") || ["place", "restaurant", "cafe", "hotel", "travel"].some((term) => text.includes(term));
+  return intent.includes("idea") || ["idea", "inspiration", "reference", "learn"].some((term) => text.includes(term));
+}
+
 function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
   const value = domain || (source ? (() => { try { return new URL(source).hostname; } catch { return ""; } })() : "");
-  return value.replace(/^www\\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()) || "Saved link";
+  return value.replace(/^www\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Saved link";
 }
 
 function initials(email: string) {
@@ -105,7 +137,7 @@ export function PersonalLibrary() {
   const [busy, setBusy] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [viewFilter, setViewFilter] = useState<"all" | "active" | "completed" | "reference">("all");
+  const [viewFilter, setViewFilter] = useState<"all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas">("all");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
@@ -132,7 +164,7 @@ export function PersonalLibrary() {
   const filtered = useMemo(() => {
     const value = query.trim().toLowerCase();
     return items.filter((item) => {
-      const matchesStatus = viewFilter === "all" || (viewFilter === "active" ? item.status === "pending" : item.status === viewFilter);
+      const matchesStatus = matchesIntent(item, viewFilter);
       const matchesQuery = !value || [
         item.title,
         item.user_note,
@@ -256,7 +288,7 @@ export function PersonalLibrary() {
         <label className="search-box"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by what you remember…" aria-label="Search your saved items" /></label>
       </div>
       <div className="view-filters" aria-label="Library views">
-        {(["all", "active", "completed", "reference"] as const).map((filter) => <button key={filter} className={viewFilter === filter ? "view-filter active" : "view-filter"} onClick={() => setViewFilter(filter)}>{filter === "all" ? "Everything" : displayLabel(filter)}</button>)}
+        {(["all", "watch", "read", "recipes", "buy", "places", "ideas"] as const).map((filter) => <button key={filter} className={viewFilter === filter ? "view-filter active" : "view-filter"} onClick={() => setViewFilter(filter)}>{filter === "all" ? "Everything" : filter === "watch" ? "To watch" : filter === "read" ? "To read" : filter === "recipes" ? "Recipes" : filter === "buy" ? "To buy" : filter === "places" ? "Places" : "Ideas"}</button>)}
       </div>
 
       {error && <p className="auth-message" role="alert">{error}</p>}
@@ -267,24 +299,27 @@ export function PersonalLibrary() {
         {filtered.map((item) => {
           const url = item.original_url ?? item.canonical_url;
           const previewUrl = previewFrom(item);
-          const hasTitle = Boolean(item.title?.trim());
-          const addedTag = item.user_note?.trim() || "";
+          const cleanTitle = cleanText(item.title);
+          const hasTitle = Boolean(cleanTitle);
+          const addedTag = cleanText(item.user_note);
           const topics = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])].filter((topic, index, all) => topic && all.indexOf(topic) === index).slice(0, addedTag ? 5 : 6);
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
-          const previewDescription = typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description.trim() : "";
+          const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
+          const previewDescription = cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "");
           const fact = usefulFact(item);
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={(event) => { if ((event.target as HTMLElement).closest("button,a")) return; if (url) window.open(url, "_blank", "noopener,noreferrer"); }} onKeyDown={(event) => { if (event.key === "Enter" && url) window.open(url, "_blank", "noopener,noreferrer"); }}>
               <div className={previewUrl ? "media-card-visual has-preview" : "media-card-visual visual-fallback"} style={previewUrl ? { backgroundImage: `url("${previewUrl}")` } : undefined}>
-                {!previewUrl && <><Sparkles size={26} /><span>{hasTitle ? item.title : source}</span><small>Source preserved · preview unavailable</small></>}
+                {!previewUrl && <><Sparkles size={26} /><span>{hasTitle ? cleanTitle : source}</span><small>Source preserved · preview unavailable</small></>}
               </div>
               <div className="media-card-copy">
-                <div className="card-source">{source}</div>
-                <div className="card-format">{displayLabel(item.content_type)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
-                {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{item.title?.trim() || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
-                {fact && <p className="metadata-fact">{fact}</p>}\n                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
+                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source}</span></div>
+                <div className="card-format">{formatLabel(item)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
+                {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{cleanTitle || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
+                {fact && <p className="metadata-fact">{fact}</p>}
+                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
-                {topics.length > 0 && <div className="suggested-tags" aria-label="Derived tags"><span className="tag-group-label">Derived</span>{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{topic}</span>)}</div>}
+                {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
                 <div className="lifecycle-actions" aria-label="Save actions"><button onClick={() => setSelectedItem(item)} aria-label="View save details">Details</button><button onClick={() => void updateItemStatus(item.id, "completed")} aria-label="Mark as done">Done</button><button onClick={() => void updateItemStatus(item.id, "reference")} aria-label="Keep as reference">Reference</button><button onClick={() => void deleteItem(item.id)} aria-label="Remove save">Remove</button></div>
               </div>
             </article>
@@ -298,7 +333,7 @@ export function PersonalLibrary() {
             <button className="icon-button detail-close" onClick={() => setSelectedItem(null)} aria-label="Close details"><X size={17} /></button>
             <p className="kicker">Saved detail</p>
             {(() => {
-              const detailTitle = selectedItem.title?.trim() || (typeof selectedItem.ai_metadata?.preview_description === "string" ? selectedItem.ai_metadata.preview_description.split(/[.!?]/)[0].trim() : "") || selectedItem.source_domain || "Saved item";
+              const detailTitle = cleanText(selectedItem.title) || (typeof selectedItem.ai_metadata?.preview_description === "string" ? selectedItem.ai_metadata.preview_description.split(/[.!?]/)[0].trim() : "") || selectedItem.source_domain || "Saved item";
               const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url;
               const detailCandidates = previewCandidatesFrom(selectedItem);
               return <>
