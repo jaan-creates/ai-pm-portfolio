@@ -46,15 +46,34 @@ function displayLabel(value: string | null | undefined) {
   return value ? value.replaceAll("_", " ") : "Saved link";
 }
 
+function decodeHtmlEntities(value: string) {
+  let decoded = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const previous = decoded;
+    decoded = decoded
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&#x27;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return Number.isValidInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&#(\d+);/g, (_, decimal: string) => {
+        const codePoint = Number.parseInt(decimal, 10);
+        return Number.isValidInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&nbsp;/gi, " ");
+    if (decoded === previous) break;
+  }
+  return decoded;
+}
+
 function cleanText(value: string | null | undefined) {
-  return String(value ?? "")
+  return decodeHtmlEntities(String(value ?? ""))
     .replaceAll("\\n", " ")
     .replaceAll("\n", " ")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -597,7 +616,7 @@ export function PersonalLibrary() {
               </label>
               {uploadMessage && <p className="evidence-message" role="status">{uploadMessage}</p>}
             </div>
-            {typeof selectedItem.ai_metadata?.preview_description === "string" && <div className="detail-section"><span className="detail-label">Extracted description</span><p>{selectedItem.ai_metadata.preview_description}</p></div>}
+            {typeof selectedItem.ai_metadata?.preview_description === "string" && <div className="detail-section"><span className="detail-label">Extracted description</span><p>{cleanText(selectedItem.ai_metadata.preview_description)}</p></div>}
             {selectedItem.intent !== "unknown" && <div className="detail-section detail-facts"><span>Intent: {displayLabel(selectedItem.intent)}</span></div>}
             {(() => { const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url; return detailUrl ? <a className="detail-open" href={detailUrl} target="_blank" rel="noreferrer">Open original source <ExternalLink size={14} /></a> : null; })()}
           </section>
