@@ -43,9 +43,9 @@ function cleanText(value: string | null | undefined) {
 
 function stripSocialPrefix(value: string) {
   return cleanText(value)
-    .replace(/^charcha(?:\\s+media)?\\s+on\\s+instagram\\s*:?\\s*/i, "")
-    .replace(/^[\\w.@-]+\\s+on\\s+[A-Z][a-z]+\\s+\\d{1,2},\\s+\\d{4}\\s*:\\s*/i, "")
-    .replace(/^here[$#]x?27;s\\s*/i, "")
+    .replace(/^charcha(?:\s+media)?\s+on\s+instagram\s*:?\s*/i, "")
+    .replace(/^[\w.@-]+\s+on\s+[A-Z][a-z]+\s+\d{1,2},\s+\d{4}\s*:\s*/i, "")
+    .replace(/^here[$#]x?27;s\s*/i, "")
     .trim();
 }
 
