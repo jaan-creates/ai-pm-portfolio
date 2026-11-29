@@ -245,6 +245,7 @@ export function PersonalLibrary() {
     awaiting: items.filter((item) => item.status === "pending").length,
   }), [items]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const value = query.trim();
     if (value.length < 2) {
