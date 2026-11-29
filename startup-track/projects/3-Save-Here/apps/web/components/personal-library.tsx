@@ -3,7 +3,7 @@
 /* Preview URLs come from saved sources and cannot be safely allowlisted as Next image domains. */
 /* eslint-disable @next/next/no-img-element */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
@@ -230,6 +230,7 @@ export function PersonalLibrary() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const autoReprocessIds = useRef(new Set<string>());
   const [evidenceAssets, setEvidenceAssets] = useState<EvidenceAsset[]>([]);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [serverMatchIds, setServerMatchIds] = useState<Set<string> | null>(null);
@@ -274,6 +275,25 @@ export function PersonalLibrary() {
     })();
     return () => { cancelled = true; };
   }, [selectedItem, supabase]);
+
+  useEffect(() => {
+    if (busy || !supabase) return;
+    const candidates = items.filter((item) => {
+      const metadata = item.ai_metadata ?? {};
+      const hasPreview = typeof metadata.preview_image_url === "string" && metadata.preview_image_url.length > 0;
+      const hasMeaningfulTitle = typeof item.title === "string" && !["youtube", "video", "article", "saved item", "saved link"].includes(item.title.trim().toLowerCase());
+      return item.original_url && !hasPreview && !hasMeaningfulTitle && item.processing_status !== "processing" && !autoReprocessIds.current.has(item.id);
+    }).slice(0, 3);
+    if (!candidates.length) return;
+    for (const item of candidates) autoReprocessIds.current.add(item.id);
+    void (async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) return;
+      await Promise.allSettled(candidates.map((item) => fetch(`/v1/items/${item.id}/reprocess`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } })));
+      await loadItems();
+    })();
+  }, [busy, items, loadItems, supabase]);
 
   const weeklyReview = useMemo(() => {
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
