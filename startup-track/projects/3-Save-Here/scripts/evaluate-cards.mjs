@@ -15,6 +15,8 @@ const checks = [
   ["blocked sources get a semantic fallback", file.includes("Source preserved · preview unavailable")],
   ["cards remain keyboard/clickable", file.includes('role={url ? "link" : undefined}') && file.includes("onKeyDown")],
   ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
+  ["source icons identify platforms", file.includes("<Youtube") && file.includes("<Instagram") && file.includes("<Twitter")],
+  ["escaped newline artifacts are cleaned", file.includes("function cleanText") && !file.includes("}\\\\n")],
 ];
 const rows = checks.map(([id, passed]) => ({ id, passed }));
 const passed = rows.filter((row) => row.passed).length;
