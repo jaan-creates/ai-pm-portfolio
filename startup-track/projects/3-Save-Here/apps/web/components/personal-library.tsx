@@ -280,6 +280,7 @@ export function PersonalLibrary() {
               </div>
               <div className="media-card-copy">
                 <div className="card-source">{source}</div>
+                <div className="card-format">{displayLabel(item.content_type)}{item.intent !== "unknown" ? ` · ${displayLabel(item.intent)}` : ""}</div>
                 {(hasTitle || previewDescription || item.source_domain) && <h2 title={item.title ?? undefined}>{item.title?.trim() || previewDescription.split(/[.!?]/)[0].trim() || source}</h2>}
                 {fact && <p className="metadata-fact">{fact}</p>}\n                {previewDescription && <p className="metadata-summary">{previewDescription}</p>}
                 {addedTag && <span className="suggested-tag added-tag" title={addedTag}>Added: {addedTag}</span>}
