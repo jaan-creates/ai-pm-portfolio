@@ -814,3 +814,7 @@ button {
 
 
 .show-more-button{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;padding:0 0 0 4px;cursor:pointer;white-space:nowrap}.show-more-button:hover{text-decoration:underline}
+
+.enrichment-status{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;color:var(--muted);font-size:11px}
+.enrichment-status button{border:1px solid rgba(203,229,106,.35);background:rgba(203,229,106,.1);color:var(--accent);border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;cursor:pointer}
+.enrichment-status button:disabled{opacity:.55;cursor:wait}
