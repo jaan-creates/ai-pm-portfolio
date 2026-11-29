@@ -10,7 +10,7 @@ const checks = [
   ["trustworthy useful fact is optional", file.includes("metadata-fact") && file.includes("function usefulFact")],
   ["titles avoid platform-only fallbacks", file.includes("function cardTitle") && file.includes("Saved YouTube video") && file.includes("Saved article")],
   ["source and format are not repeated as separate rows", file.includes("{source} · {format}") && !file.includes("className=\\\"card-format\\\"")],
-  ["derived tags are bounded", file.includes("slice(0, addedTag ? 5 : 6)") && file.includes("suggested-tags") && !file.includes("<span className=\"tag-group-label\">Derived</span>")],
+  ["derived tags are bounded", file.includes("function derivedTags") && file.includes(".slice(0, 6)") && file.includes("suggested-tags") && !file.includes("<span className=\"tag-group-label\">Derived</span>")],
   ["user-added context is distinguished", file.includes("Added: {addedTag}") && file.includes("added-tag")],
   ["open graph preview candidates are supported", file.includes("og_image_url") && file.includes("open_graph_image_url")],
   ["YouTube thumbnail fallback is supported", file.includes("img.youtube.com/vi/") && file.includes("maxresdefault.jpg")],
@@ -18,8 +18,11 @@ const checks = [
   ["cards remain keyboard/clickable", file.includes('role={url ? "link" : undefined}') && file.includes("onKeyDown")],
   ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
   ["source icons identify platforms", file.includes("<Youtube") && file.includes("<Instagram") && file.includes("<Twitter")],
-  ["escaped newline artifacts are cleaned", file.includes("function cleanText") && !file.includes("}\\\\n")],
+  ["escaped newline artifacts are cleaned", file.includes("replaceAll(\\"\\\\\\\\n\\", \\" \")") && file.includes("replaceAll(\\"\\n\\", \\" \")")],
   ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],
+  ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],
+  ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes("kind === \\"youtube\\"")],
+  ["derived tags have a fallback", file.includes("function derivedTags") && file.includes("suggested_tags")],
 ];
 const rows = checks.map(([id, passed]) => ({ id, passed }));
 const passed = rows.filter((row) => row.passed).length;
