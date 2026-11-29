@@ -3,7 +3,7 @@
 /* Preview URLs come from saved sources and cannot be safely allowlisted as Next image domains. */
 /* eslint-disable @next/next/no-img-element */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
@@ -46,8 +46,36 @@ function displayLabel(value: string | null | undefined) {
   return value ? value.replaceAll("_", " ") : "Saved link";
 }
 
+function decodeHtmlEntities(value: string) {
+  let decoded = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const previous = decoded;
+    decoded = decoded
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&#x27;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&#(\d+);/g, (_, decimal: string) => {
+        const codePoint = Number.parseInt(decimal, 10);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&nbsp;/gi, " ");
+    if (decoded === previous) break;
+  }
+  return decoded;
+}
+
 function cleanText(value: string | null | undefined) {
-  return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replaceAll("&#x27;", "'").replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim();
+  return decodeHtmlEntities(String(value ?? ""))
+    .replaceAll("\\n", " ")
+    .replaceAll("\n", " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function stripSocialPrefix(value: string) {
@@ -221,6 +249,7 @@ export function PersonalLibrary() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const autoReprocessIds = useRef(new Set<string>());
   const [evidenceAssets, setEvidenceAssets] = useState<EvidenceAsset[]>([]);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [serverMatchIds, setServerMatchIds] = useState<Set<string> | null>(null);
@@ -265,6 +294,25 @@ export function PersonalLibrary() {
     })();
     return () => { cancelled = true; };
   }, [selectedItem, supabase]);
+
+  useEffect(() => {
+    if (busy || !supabase) return;
+    const candidates = items.filter((item) => {
+      const metadata = item.ai_metadata ?? {};
+      const hasPreview = typeof metadata.preview_image_url === "string" && metadata.preview_image_url.length > 0;
+      const hasMeaningfulTitle = typeof item.title === "string" && !["youtube", "video", "article", "saved item", "saved link"].includes(item.title.trim().toLowerCase());
+      return item.original_url && !hasPreview && !hasMeaningfulTitle && item.processing_status !== "processing" && !autoReprocessIds.current.has(item.id);
+    }).slice(0, 3);
+    if (!candidates.length) return;
+    for (const item of candidates) autoReprocessIds.current.add(item.id);
+    void (async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) return;
+      await Promise.allSettled(candidates.map((item) => fetch(`/v1/items/${item.id}/reprocess`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } })));
+      await loadItems();
+    })();
+  }, [busy, items, loadItems, supabase]);
 
   const weeklyReview = useMemo(() => {
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -568,7 +616,7 @@ export function PersonalLibrary() {
               </label>
               {uploadMessage && <p className="evidence-message" role="status">{uploadMessage}</p>}
             </div>
-            {typeof selectedItem.ai_metadata?.preview_description === "string" && <div className="detail-section"><span className="detail-label">Extracted description</span><p>{selectedItem.ai_metadata.preview_description}</p></div>}
+            {typeof selectedItem.ai_metadata?.preview_description === "string" && <div className="detail-section"><span className="detail-label">Extracted description</span><p>{cleanText(selectedItem.ai_metadata.preview_description)}</p></div>}
             {selectedItem.intent !== "unknown" && <div className="detail-section detail-facts"><span>Intent: {displayLabel(selectedItem.intent)}</span></div>}
             {(() => { const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url; return detailUrl ? <a className="detail-open" href={detailUrl} target="_blank" rel="noreferrer">Open original source <ExternalLink size={14} /></a> : null; })()}
           </section>

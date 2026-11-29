@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const MAX_HTML_BYTES = 1_000_000;
 const FETCH_TIMEOUT_MS = 1_200;
-const SAFE_METADATA_HOSTS = new Set(["amazon.com", "amazon.in", "flipkart.com", "github.com", "instagram.com", "medium.com", "twitter.com", "wikipedia.org", "x.com", "youtu.be", "youtube.com"]);
 
 export type LinkMetadata = {
   title: string | null;
@@ -28,13 +27,27 @@ export function deriveSuggestedTags(sourceUrl: string, title: string | null, des
 }
 
 function decodeEntities(value: string) {
-  return value
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .trim();
+  let decoded = value;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const previous = decoded;
+    decoded = decoded
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&#x27;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+        const codePoint = Number.parseInt(hex, 16);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&#(\d+);/g, (_, decimal: string) => {
+        const codePoint = Number.parseInt(decimal, 10);
+        return Number.isInteger(codePoint) && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : _;
+      })
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&nbsp;/gi, " ");
+    if (decoded === previous) break;
+  }
+  return decoded.trim();
 }
 
 
@@ -100,7 +113,8 @@ export function extractLinkMetadata(html: string, sourceUrl: string): LinkMetada
   const titleTag = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "";
   const title = metaContent(html, "og:title") || metaContent(html, "twitter:title") || decodeEntities(titleTag);
   const description = metaContent(html, "og:description") || metaContent(html, "twitter:description") || metaContent(html, "description");
-  const image = metaContent(html, "og:image") || metaContent(html, "twitter:image") || metaContent(html, "twitter:image:src");
+  const embeddedImage = /"(?:display_url|thumbnail_src|image)"\\s*:\\s*"([^"]+)"/i.exec(html)?.[1]?.replaceAll("\\\\/", "/") ?? "";
+  const image = metaContent(html, "og:image") || metaContent(html, "twitter:image") || metaContent(html, "twitter:image:src") || embeddedImage;
   let imageUrl: string | null = null;
   if (image) {
     try {
@@ -194,6 +208,24 @@ function deterministicMetadata(sourceUrl: string): LinkMetadata | null {
   }
 }
 
+async function fetchYoutubeOembed(sourceUrl: string): Promise<LinkMetadata | null> {
+  try {
+    const url = new URL(sourceUrl);
+    const isYouTube = url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com") || url.hostname === "youtu.be";
+    if (!isYouTube) return null;
+    const response = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(sourceUrl)}&format=json`, { signal: AbortSignal.timeout(2_000), headers: { accept: "application/json" } });
+    if (!response.ok) return null;
+    const payload = await response.json() as { title?: unknown; thumbnail_url?: unknown };
+    return {
+      title: typeof payload.title === "string" ? normalizeExtractedText(payload.title) : null,
+      description: null,
+      imageUrl: typeof payload.thumbnail_url === "string" ? payload.thumbnail_url : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchMetadata(url: string) {
   const result = await requestPublicHtml(url);
   return result ? extractLinkMetadata(result.html, result.finalUrl) : null;
@@ -206,7 +238,14 @@ export async function enrichCapturedItem(
   sourceUrl: string | null,
 ): Promise<boolean> {
   if (!sourceUrl) return false;
-  const metadata = (await fetchMetadata(sourceUrl)) ?? deterministicMetadata(sourceUrl);
+  const pageMetadata = await fetchMetadata(sourceUrl);
+  const oembedMetadata = await fetchYoutubeOembed(sourceUrl);
+  const deterministic = deterministicMetadata(sourceUrl);
+  const metadata: LinkMetadata = {
+    title: pageMetadata?.title || oembedMetadata?.title || deterministic?.title || null,
+    description: pageMetadata?.description || oembedMetadata?.description || deterministic?.description || null,
+    imageUrl: pageMetadata?.imageUrl || oembedMetadata?.imageUrl || deterministic?.imageUrl || null,
+  };
   if (!metadata || (!metadata.title && !metadata.description && !metadata.imageUrl)) return false;
 
   const { data: item } = await client
