@@ -806,3 +806,8 @@ button {
 
 
 .match-explanation{margin:9px 0 0;color:#8f9e8b;font-size:10px;line-height:1.35}
+
+
+/* User context is warm; system-derived tags use the library accent. */
+.added-tag{color:#f3dfae!important;background:rgba(243,183,88,.14)!important;border-color:rgba(243,183,88,.34)!important}
+.derived-tag{color:#d8ef86!important;background:rgba(203,229,106,.12)!important;border-color:rgba(203,229,106,.28)!important}
