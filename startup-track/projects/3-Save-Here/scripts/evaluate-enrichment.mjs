@@ -11,6 +11,9 @@ const checks = [
   ["YouTube thumbnail fallback is deterministic", file.includes("function deterministicMetadata") && file.includes("img.youtube.com/vi/")],
   ["metadata enrichment uses fallback", file.includes("fetchMetadata(sourceUrl)) ?? deterministicMetadata(sourceUrl)")],
   ["extracted text is normalized", file.includes("normalizeExtractedText") && file.includes("replaceAll")],
+  ["numeric HTML entities are decoded", file.includes("&#x([0-9a-f]+)") && file.includes("String.fromCodePoint")],
+  ["YouTube titles use oEmbed fallback", file.includes("fetchYoutubeOembed") && file.includes("oembed?url=")],
+  ["social embedded image payloads are considered", file.includes("display_url") && file.includes("embeddedImage")],
   ["background enrichment is non-blocking", route.includes("after(async")],
   ["reprocess route tracks processing state", retryRoute.includes("processing_status") && retryRoute.includes("enrichCapturedItem")],
 ];
