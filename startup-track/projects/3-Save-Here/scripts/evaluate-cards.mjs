@@ -6,9 +6,9 @@ const file = readFileSync(resolve(root, "apps/web/components/personal-library.ts
 const checks = [
   ["source pill strips www prefix", /replace\(\/\^www\\\\\.\/i/.test(file)],
   ["content-first visual container", file.includes("media-card-visual")],
-  ["format is shown separately from source", file.includes("card-format")],
+  ["format is source-aware", file.includes("card-format") && file.includes("formatLabel(item)")],
   ["trustworthy useful fact is optional", file.includes("metadata-fact") && file.includes("function usefulFact")],
-  ["derived tags are bounded", file.includes("slice(0, addedTag ? 5 : 6)") && file.includes("Derived tags")],
+  ["derived tags are bounded", file.includes("slice(0, addedTag ? 5 : 6)") && file.includes("suggested-tags") && !file.includes("<span className=\"tag-group-label\">Derived</span>")],
   ["user-added context is distinguished", file.includes("Added: {addedTag}") && file.includes("added-tag")],
   ["open graph preview candidates are supported", file.includes("og_image_url") && file.includes("open_graph_image_url")],
   ["YouTube thumbnail fallback is supported", file.includes("img.youtube.com/vi/") && file.includes("maxresdefault.jpg")],
