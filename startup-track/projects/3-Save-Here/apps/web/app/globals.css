@@ -831,3 +831,19 @@ button {
 /* SR-101: tags should size to their content and cards should not reserve empty copy space. */
 .media-card-copy{min-height:0}
 .media-card-copy .added-tag,.media-card-copy .derived-tag{align-self:flex-start;display:inline-flex;width:max-content;max-width:100%}
+
+/* SR-101 follow-up: compact user tags and content-sized cards. */
+.media-card-copy {
+  min-height: 0 !important;
+  flex: 0 0 auto;
+}
+.media-card-copy .suggested-tag {
+  display: inline-flex !important;
+  align-self: flex-start !important;
+  width: fit-content !important;
+  max-width: 100%;
+}
+.media-card-copy .added-tag,
+.media-card-copy .derived-tag {
+  white-space: nowrap;
+}
