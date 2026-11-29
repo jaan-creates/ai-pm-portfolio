@@ -59,7 +59,7 @@ function formatLabel(item: Item) {
 
 function cardTitle(item: Item, source: string, kind: string, description: string) {
   const metadata = item.ai_metadata ?? {};
-  const candidates = [metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
+  const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
   const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
   const meaningful = candidates.map((value) => cleanText(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()));
   if (meaningful) return meaningful;
