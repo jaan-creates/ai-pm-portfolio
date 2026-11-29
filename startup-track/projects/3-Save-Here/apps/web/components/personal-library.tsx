@@ -16,6 +16,15 @@ type AiMetadata = {
   [key: string]: unknown;
 };
 
+type EvidenceAsset = {
+  id: string;
+  role: string;
+  mime_type: string;
+  byte_size: number;
+  signed_url: string | null;
+  created_at: string;
+};
+
 type Item = {
   id: string;
   title: string | null;
@@ -212,6 +221,8 @@ export function PersonalLibrary() {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const [evidenceAssets, setEvidenceAssets] = useState<EvidenceAsset[]>([]);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [serverMatchIds, setServerMatchIds] = useState<Set<string> | null>(null);
 
   const loadItems = useCallback(async () => {
@@ -231,6 +242,29 @@ export function PersonalLibrary() {
   // The initial fetch synchronizes this client with Supabase after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadItems(); }, [loadItems]);
+
+  useEffect(() => {
+    if (!selectedItem || !supabase) {
+      setEvidenceAssets([]);
+      return;
+    }
+    let cancelled = false;
+    setEvidenceBusy(true);
+    void (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) return;
+        const response = await fetch(`/v1/items/${selectedItem.id}/assets`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return;
+        const payload = await response.json() as { assets?: EvidenceAsset[] };
+        if (!cancelled) setEvidenceAssets(payload.assets ?? []);
+      } finally {
+        if (!cancelled) setEvidenceBusy(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedItem, supabase]);
 
   const weeklyReview = useMemo(() => {
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -502,6 +536,8 @@ export function PersonalLibrary() {
                 </div>}
               </>;
             })()}
+            {evidenceBusy && <p className="detail-section evidence-message">Loading private evidence…</p>}
+            {evidenceAssets.length > 0 && <div className="detail-section evidence-gallery"><span className="detail-label">Saved evidence</span><div className="evidence-grid">{evidenceAssets.map((asset) => asset.signed_url ? (asset.mime_type.startsWith("image/") ? <img key={asset.id} src={asset.signed_url} alt="Saved evidence" /> : asset.mime_type.startsWith("video/") ? <video key={asset.id} src={asset.signed_url} controls preload="metadata" /> : <a key={asset.id} href={asset.signed_url} target="_blank" rel="noreferrer">Open {asset.role}</a>) : null)}</div></div>}
             {selectedItem.user_note && <div className="detail-section"><span className="card-context-label">Your note</span><p>{selectedItem.user_note}</p></div>}
             <div className="detail-section evidence-upload">
               <span className="detail-label">Add evidence</span>
