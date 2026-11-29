@@ -826,3 +826,8 @@ button {
 .evidence-gallery{display:grid;gap:10px}.evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.evidence-grid img,.evidence-grid video{display:block;width:100%;max-height:190px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:#101511}.evidence-grid a{display:flex;align-items:center;min-height:64px;padding:12px;color:var(--accent);background:rgba(203,229,106,.07);border:1px solid rgba(203,229,106,.2);border-radius:10px;font-size:12px;text-decoration:none}@media(max-width:560px){.evidence-grid{grid-template-columns:1fr}}
 
 .profile-row-button{width:100%;font:inherit;text-align:left;background:transparent;cursor:pointer}.profile-row-button:hover{color:var(--text);background:rgba(255,255,255,.03)}
+
+
+/* SR-101: tags should size to their content and cards should not reserve empty copy space. */
+.media-card-copy{min-height:0}
+.media-card-copy .added-tag,.media-card-copy .derived-tag{align-self:flex-start;display:inline-flex;width:max-content;max-width:100%}
