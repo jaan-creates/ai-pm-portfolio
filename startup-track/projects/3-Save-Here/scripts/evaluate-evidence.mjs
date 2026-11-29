@@ -34,7 +34,7 @@ const rows = cases.map((item) => {
 const passed = rows.filter((row) => row.passed).length;
 const implementationChecks = [
   ["private evidence route is owner-scoped", evidenceRoute.includes("auth.getUser") && evidenceRoute.includes("eq(\"owner_id\", authData.user.id)")],
-  ["private previews use signed URLs", evidenceRoute.includes("createSignedUrl") && library.includes("/assets"),
+  ["private previews use signed URLs", evidenceRoute.includes("createSignedUrl") && library.includes("/assets")],
   ["detail view renders image and video evidence", library.includes("evidence-grid") && library.includes("Saved evidence")],
 ];
 const implementationPassed = implementationChecks.filter(([, ok]) => ok).length;
