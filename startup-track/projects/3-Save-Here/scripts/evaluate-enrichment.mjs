@@ -9,6 +9,8 @@ const checks = [
   ["YouTube thumbnail fallback is deterministic", file.includes("function deterministicMetadata") && file.includes("img.youtube.com/vi/")],
   ["metadata enrichment uses fallback", file.includes("fetchMetadata(sourceUrl)) ?? deterministicMetadata(sourceUrl)")],
   ["extracted text is normalized", file.includes("normalizeExtractedText") && file.includes("replaceAll"),
+  ["background enrichment is non-blocking", route.includes("after(async")],
+  ["reprocess route tracks processing state", retryRoute.includes("processing_status") && retryRoute.includes("enrichCapturedItem")],
 ];
 const passed = checks.filter(([, ok]) => ok).length;
 console.log(`Enrichment evaluation: ${passed}/${checks.length} passed`);
