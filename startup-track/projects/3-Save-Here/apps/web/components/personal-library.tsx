@@ -47,7 +47,16 @@ function displayLabel(value: string | null | undefined) {
 }
 
 function cleanText(value: string | null | undefined) {
-  return String(value ?? "").replaceAll("\\n", " ").replaceAll("\n", " ").replaceAll("&#x27;", "'").replaceAll("&#39;", "'").replaceAll("&amp;", "&").replace(/\s+/g, " ").trim();
+  return String(value ?? "")
+    .replaceAll("\\n", " ")
+    .replaceAll("\n", " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&#39;", "'")
+    .replaceAll("&amp;", "&")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function stripSocialPrefix(value: string) {
