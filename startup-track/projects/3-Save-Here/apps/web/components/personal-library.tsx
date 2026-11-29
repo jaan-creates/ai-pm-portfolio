@@ -208,6 +208,7 @@ export function PersonalLibrary() {
   const [viewFilter, setViewFilter] = useState<"all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas">("all");
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [rerunningItemId, setRerunningItemId] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
@@ -267,6 +268,27 @@ export function PersonalLibrary() {
     });
     if (!response.ok) setError("That lifecycle update could not be saved.");
     else await loadItems();
+  }
+
+  async function reprocessItem(itemId: string) {
+    if (!supabase) return;
+    setRerunningItemId(itemId);
+    setError(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your session expired. Please sign in again.");
+      const response = await fetch(`/v1/items/${itemId}/reprocess`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) throw new Error("Could not retry enrichment");
+      await loadItems();
+    } catch (retryError) {
+      setError(retryError instanceof Error ? retryError.message : "Could not retry enrichment");
+    } finally {
+      setRerunningItemId(null);
+    }
   }
 
   async function deleteItem(itemId: string) {
@@ -379,11 +401,15 @@ export function PersonalLibrary() {
           const isExpanded = expandedItems.has(item.id);
           const visibleDescription = isExpanded || description.length <= 180 ? description : `${description.slice(0, 180).trimEnd()}…`;
           const fact = usefulFact(item);
+          const processingState = cleanText(item.processing_status).toLowerCase();
+          const enrichmentPending = processingState === "pending" || processingState === "processing";
+          const enrichmentFailed = processingState === "failed" || processingState === "error";
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
               <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
               <div className="media-card-copy">
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
+                {(enrichmentPending || enrichmentFailed) && <div className="enrichment-status" onClick={(event) => event.stopPropagation()}><span>{enrichmentPending ? "Finding details…" : "Details unavailable"}</span>{enrichmentFailed && <button type="button" onClick={() => void reprocessItem(item.id)} disabled={rerunningItemId === item.id}>{rerunningItemId === item.id ? "Retrying…" : "Retry"}</button>}</div>}
                 {fact && <p className="metadata-fact">{fact}</p>}
                 {description && <p className="metadata-summary">{visibleDescription} {description.length > 180 && <button className="show-more-button" type="button" onClick={() => setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })}>{isExpanded ? "Show less" : "Show more"}</button>}</p>}
                 {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
