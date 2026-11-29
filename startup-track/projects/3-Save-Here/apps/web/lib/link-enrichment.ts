@@ -23,10 +23,6 @@ export function deriveSuggestedTags(sourceUrl: string, title: string | null, des
   const url = new URL(sourceUrl);
   const haystack = [title, description, url.pathname].filter(Boolean).join(" ");
   const tags = new Set<string>();
-  if (url.hostname.includes("instagram.com")) tags.add(url.pathname.includes("/reel/") ? "Instagram Reel" : "Instagram");
-  else if (url.hostname === "x.com" || url.hostname.endsWith(".twitter.com")) tags.add("X post");
-  else if (url.hostname.includes("youtube.com") || url.hostname === "youtu.be") tags.add("Video");
-  else tags.add("Web page");
   for (const [tag, pattern] of TAG_RULES) if (pattern.test(haystack)) tags.add(tag);
   return [...tags].slice(0, 5);
 }
@@ -39,6 +35,20 @@ function decodeEntities(value: string) {
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .trim();
+}
+
+
+function normalizeExtractedText(value: string) {
+  return decodeEntities(value)
+    .replaceAll("\\n", " ")
+    .replaceAll("\n", " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isGenericTitle(value: string | null) {
+  if (!value) return true;
+  return new Set(["youtube", "instagram", "x", "twitter", "video", "reel", "post", "article", "saved item", "saved link"]).has(normalizeExtractedText(value).toLowerCase());
 }
 
 function metaContent(html: string, name: string) {
@@ -113,7 +123,7 @@ export function extractLinkMetadata(html: string, sourceUrl: string): LinkMetada
   }
   return {
     title: title ? title.slice(0, 300) : null,
-    description: description ? description.slice(0, 600) : null,
+    description: description ? description.slice(0, 1200) : null,
     imageUrl,
   };
 }
@@ -203,9 +213,13 @@ export async function enrichCapturedItem(
     ...(metadata.imageUrl ? { preview_image_url: metadata.imageUrl } : {}),
     suggested_tags: suggestedTags,
     metadata_source: "public_page",
+    source_kind: new URL(sourceUrl).hostname.includes("youtube") || new URL(sourceUrl).hostname === "youtu.be" ? "youtube" : new URL(sourceUrl).hostname.includes("instagram") ? "instagram" : new URL(sourceUrl).hostname === "x.com" || new URL(sourceUrl).hostname.endsWith(".twitter.com") ? "x" : "web",
     metadata_fetched_at: new Date().toISOString(),
   };
-  const nextTitle = item.title ?? metadata.title;
+  const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;
+  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;
+  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;
+  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
   const nextSearch = [nextTitle, metadata.description, item.user_note, item.search_document].filter(Boolean).join("\n");
   const { error: updateError } = await client
     .from("items")
