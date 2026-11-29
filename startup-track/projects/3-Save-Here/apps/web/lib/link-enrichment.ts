@@ -212,10 +212,12 @@ export async function enrichCapturedItem(
     ...(metadata.description ? { preview_description: metadata.description } : {}),
     ...(metadata.imageUrl ? { preview_image_url: metadata.imageUrl } : {}),
     suggested_tags: suggestedTags,
-    metadata_source: "public_page",\n    source_kind: new URL(sourceUrl).hostname.includes("youtube") || new URL(sourceUrl).hostname === "youtu.be" ? "youtube" : new URL(sourceUrl).hostname.includes("instagram") ? "instagram" : new URL(sourceUrl).hostname === "x.com" || new URL(sourceUrl).hostname.endsWith(".twitter.com") ? "x" : "web",
+    metadata_source: "public_page",
+    source_kind: new URL(sourceUrl).hostname.includes("youtube") || new URL(sourceUrl).hostname === "youtu.be" ? "youtube" : new URL(sourceUrl).hostname.includes("instagram") ? "instagram" : new URL(sourceUrl).hostname === "x.com" || new URL(sourceUrl).hostname.endsWith(".twitter.com") ? "x" : "web",
     metadata_fetched_at: new Date().toISOString(),
   };
-  const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;\n  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;\n  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;\n  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
+  const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;
+  const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;\n  const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;\n  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
   const nextSearch = [nextTitle, metadata.description, item.user_note, item.search_document].filter(Boolean).join("\n");
   const { error: updateError } = await client
     .from("items")
