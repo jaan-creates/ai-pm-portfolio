@@ -231,6 +231,19 @@ export function PersonalLibrary() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadItems(); }, [loadItems]);
 
+  const weeklyReview = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return items
+      .filter((item) => item.status === "pending" && new Date(item.saved_at).getTime() < cutoff)
+      .sort((a, b) => new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime())
+      .slice(0, 4);
+  }, [items]);
+
+  const outcomeCounts = useMemo(() => ({
+    acted: items.filter((item) => item.status === "completed" || item.status === "reference").length,
+    awaiting: items.filter((item) => item.status === "pending").length,
+  }), [items]);
+
   const filtered = useMemo(() => {
     const value = query.trim().toLowerCase();
     return items.filter((item) => {
@@ -385,6 +398,26 @@ export function PersonalLibrary() {
       {error && <p className="auth-message" role="alert">{error}</p>}
       {busy && <div className="library-loading">Loading your saves…</div>}
       {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Use the iPhone Share Sheet Shortcut, then return here to find it.</p></div>}
+
+      {!busy && items.length > 0 && (
+        <section className="weekly-review" aria-label="Weekly review">
+          <div className="weekly-review-heading">
+            <div><p className="kicker">Weekly review</p><h2>Bring a few saves back to life</h2></div>
+            <span className="weekly-review-count">{weeklyReview.length} waiting</span>
+          </div>
+          <div className="review-metrics"><span>{items.length} saved</span><span>{outcomeCounts.acted} acted on</span><span>{outcomeCounts.awaiting} awaiting</span></div>
+          {weeklyReview.length > 0 ? (
+            <div className="review-strip">
+              {weeklyReview.map((item) => {
+                const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
+                const description = usefulSummary(cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : ""));
+                const title = cardTitle(item, sourceLabel(item.source_domain, item.original_url ?? item.canonical_url), kind, description);
+                return <button className="review-item" type="button" key={item.id} onClick={() => setSelectedItem(item)}><span>{title}</span><small>{sourceLabel(item.source_domain, item.original_url ?? item.canonical_url)} · saved {new Date(item.saved_at).toLocaleDateString()}</small></button>;
+              })}
+            </div>
+          ) : <p className="weekly-review-empty">Nothing has been waiting for more than a week. New saves will appear here when they need a second look.</p>}
+        </section>
+      )}
 
       <div className="personal-grid">
         {filtered.map((item) => {
