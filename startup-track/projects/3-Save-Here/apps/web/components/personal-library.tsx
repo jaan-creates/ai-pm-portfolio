@@ -323,6 +323,26 @@ export function PersonalLibrary() {
     });
   }, [items, query, serverMatchIds, viewFilter]);
 
+  async function downloadExport() {
+    if (!supabase) return;
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your session expired. Please sign in again.");
+      const response = await fetch("/v1/export", { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!response.ok) throw new Error("Export is temporarily unavailable");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `save-here-export-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      setError(exportError instanceof Error ? exportError.message : "Export is temporarily unavailable");
+    }
+  }
+
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
   }
@@ -444,7 +464,7 @@ export function PersonalLibrary() {
             <div className="profile-panel-heading"><div><p className="kicker">Account</p><h2>Your profile</h2></div><button className="icon-button" onClick={() => setProfileOpen(false)} aria-label="Close profile"><X size={17} /></button></div>
             <div className="profile-identity"><span className="profile-avatar profile-avatar-large">{initials(profileEmail)}</span><div><strong>{profileEmail || "Account"}</strong></div></div>
             <div className="profile-row"><Settings2 size={16} /><span>Settings</span><em>Coming soon</em></div>
-            <div className="profile-row"><Download size={16} /><span>Export library</span><em>Coming soon</em></div>
+            <button className="profile-row profile-row-button" type="button" onClick={() => void downloadExport()}><Download size={16} /><span>Export library</span><em>JSON backup</em></button>
             <button className="profile-signout" onClick={signOut}><LogOut size={16} /> Sign out securely</button>
           </aside>
         </>

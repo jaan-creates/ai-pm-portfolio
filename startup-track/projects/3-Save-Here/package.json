@@ -18,8 +18,9 @@
     "eval:enrichment": "node scripts/evaluate-enrichment.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check": "pnpm security:public && pnpm lint && pnpm typecheck && pnpm test && pnpm eval:auth && pnpm eval:recall && pnpm eval:evidence && pnpm eval:cards && pnpm eval:enrichment && pnpm eval:search && pnpm build",
-    "eval:search": "node scripts/evaluate-search.mjs"
+    "check": "pnpm security:public && pnpm lint && pnpm typecheck && pnpm test && pnpm eval:auth && pnpm eval:recall && pnpm eval:evidence && pnpm eval:cards && pnpm eval:enrichment && pnpm eval:search && pnpm eval:export && pnpm build",
+    "eval:search": "node scripts/evaluate-search.mjs",
+    "eval:export": "node scripts/evaluate-export.mjs"
   },
   "devDependencies": {
     "eslint": "9.39.1",
