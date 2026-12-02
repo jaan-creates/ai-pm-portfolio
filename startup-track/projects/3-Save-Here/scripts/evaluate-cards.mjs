@@ -21,7 +21,7 @@ const checks = [
   ["escaped newline artifacts are cleaned", file.includes(String.raw`replaceAll("\\n", " ")`) && file.includes(String.raw`replaceAll("\n", " ")`)],
   ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],
   ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],
-  ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes("kind === \\"youtube\\"")],
+  ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes('kind === "youtube"')],
   ["derived tags have a fallback", file.includes("function derivedTags") && file.includes("suggested_tags")],
   ["masonry layout is content-aware", file.includes("column-count:3") && file.includes("break-inside:avoid")],
   ["metadata text is normalized", file.includes("stripSocialPrefix") && file.includes("replaceAll")],
