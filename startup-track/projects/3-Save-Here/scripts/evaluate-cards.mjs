@@ -18,7 +18,7 @@ const checks = [
   ["cards remain keyboard/clickable", file.includes('role={url ? "link" : undefined}') && file.includes("onKeyDown")],
   ["raw URL is not rendered as card copy", !file.includes("<div className=\"card-source\">{item.original_url}")],
   ["source icons identify platforms", file.includes("<Youtube") && file.includes("<Instagram") && file.includes("<Twitter")],
-  ["escaped newline artifacts are cleaned", file.includes("replaceAll(\\"\\\\\\\\n\\", \\" \")") && file.includes("replaceAll(\\"\\n\\", \\" \")")],
+  ["escaped newline artifacts are cleaned", file.includes(String.raw`replaceAll("\\n", " ")`) && file.includes(String.raw`replaceAll("\n", " ")`)],
   ["search match explanations exist", file.includes("function matchExplanation") && file.includes("match-explanation")],
   ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],
   ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes("kind === \\"youtube\\"")],
