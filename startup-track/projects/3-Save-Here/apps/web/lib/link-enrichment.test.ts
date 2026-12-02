@@ -19,15 +19,15 @@ describe("deterministic link enrichment", () => {
       .toBe("https://img.youtube.com/vi/abc123/hqdefault.jpg");
   });
 
-  it("derives conservative source and topic tags", () => {
+  it("derives semantic topic tags without platform labels", () => {
     expect(deriveSuggestedTags("https://www.instagram.com/reel/example", "Oats sandwich workout", "Quick recipe"))
-      .toEqual(["Instagram Reel", "recipe", "fitness"]);
+      .toEqual(["recipe", "fitness"]);
   });
 
-  it("rejects local and private destinations", () => {
+  it("rejects local and private destinations while allowing public hosts", () => {
     expect(isSafePublicUrl("http://localhost:3000")).toBe(false);
     expect(isSafePublicUrl("http://192.168.1.20/item")).toBe(false);
     expect(isSafePublicUrl("https://github.com/item")).toBe(true);
-    expect(isSafePublicUrl("https://example.com/item")).toBe(false);
+    expect(isSafePublicUrl("https://example.com/item")).toBe(true);
   });
 });

@@ -8,7 +8,7 @@ const checks = [
   ["export requires authenticated owner", route.includes("auth.getUser") && route.includes("Authentication required")],
   ["export scopes items and assets to owner", route.includes("eq(\"owner_id\", authData.user.id)")],
   ["export contains versioned manifest", route.includes('format: "save-here-export"') && route.includes("version: 1")],
-  ["profile can download export", library.includes("/v1/export") && library.includes("download"),
+  ["profile can download export", library.includes("/v1/export") && library.includes("download")],
 ];
 const passed = checks.filter(([, ok]) => ok).length;
 console.log(`Export evaluation: ${passed}/${checks.length} passed`);
