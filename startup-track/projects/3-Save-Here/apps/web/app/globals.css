@@ -847,3 +847,42 @@ button {
 .media-card-copy .derived-tag {
   white-space: nowrap;
 }
+
+
+/* SR-UI: responsive two-column masonry with natural media and content heights. */
+.personal-grid {
+  column-count: 2;
+  column-gap: 18px;
+}
+.personal-grid .media-card {
+  break-inside: avoid;
+  margin: 0 0 18px;
+}
+.personal-grid .media-card-visual.has-preview {
+  min-height: 0;
+}
+.personal-grid .media-card-visual img {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+.personal-grid .media-card-copy {
+  min-height: 0 !important;
+}
+.personal-grid .media-card-copy h2 {
+  display: block;
+  max-height: none;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+.personal-grid .metadata-summary {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+@media (max-width: 560px) {
+  .personal-grid {
+    column-count: 1;
+  }
+}
