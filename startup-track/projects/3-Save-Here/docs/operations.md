@@ -69,3 +69,8 @@ Content-Type: application/json
 ```
 
 Allowed roles are `screenshot`, `original`, `pdf`, and `video`. Images and screenshots are permanent by default. Videos are temporary and receive a 30-day purge date unless retention is explicitly changed later. The server rejects paths outside the authenticated owner/item prefix.
+
+
+## iPhone Shortcut wording
+
+Keep the optional note prompt user-facing as **Context (optional)**. The request body must continue sending its value under the API key `user_note`; that key is an implementation detail and should not appear in the Shortcut prompt. No capture token or endpoint change is needed.
