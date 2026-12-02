@@ -284,7 +284,9 @@ export function PersonalLibrary() {
   useEffect(() => {
     if (!selectedItem || !supabase) return;
     let cancelled = false;
-    setEvidenceBusy(true);
+    const busyTimer = window.setTimeout(() => {
+      if (!cancelled) setEvidenceBusy(true);
+    }, 0);
     void (async () => {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
@@ -295,10 +297,14 @@ export function PersonalLibrary() {
         const payload = await response.json() as { assets?: EvidenceAsset[] };
         if (!cancelled) setEvidenceAssetsState({ itemId: selectedItem.id, assets: payload.assets ?? [] });
       } finally {
+        window.clearTimeout(busyTimer);
         if (!cancelled) setEvidenceBusy(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(busyTimer);
+    };
   }, [selectedItem, supabase]);
 
   useEffect(() => {
@@ -396,24 +402,6 @@ export function PersonalLibrary() {
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
-  }
-
-  async function updateItemStatus(itemId: string, status: "pending" | "completed" | "reference") {
-    if (!supabase) return;
-    setError(null);
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData.session?.access_token;
-    if (!accessToken) {
-      setError("Your session expired. Please sign in again.");
-      return;
-    }
-    const response = await fetch(`/v1/items/${itemId}`, {
-      method: "PATCH",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (!response.ok) setError("That lifecycle update could not be saved.");
-    else await loadItems();
   }
 
   async function reprocessItem(itemId: string) {
