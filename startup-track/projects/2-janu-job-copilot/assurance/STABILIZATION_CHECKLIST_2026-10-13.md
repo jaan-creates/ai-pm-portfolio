@@ -741,3 +741,13 @@ The current pending gates are therefore:
 - [ ] **Release blockers unchanged:** FL-146 owner-only OAuth renewal, FL-096/FL-098, FL-143/144/145, runtime identity, versioned telemetry, approval-first PDF/renderer and business-outcome evidence remain open.
 
 **Decision:** Retrieval reliability has now failed on consecutive observed scheduled cycles (Nov 25, Nov 26, Nov 28) with a missing Nov 27 telemetry row. The sourcing worker remains fail-closed, but scheduler, retrieval and terminal-observability stability are not proven. Overall product DoD remains **INCOMPLETE / RELEASE HOLD**. No worker, trigger, protected configuration, or deployment was changed by this monitor.
+
+
+## 2026-12-02 scheduled-cycle failure refresh
+
+- [x] **Latest scheduled sourcing evidence:** `SRC-20261202-0845-DAILY-01` is `FAILED / PARTIAL_SUCCESS_INCOMPLETE_COVERAGE`; 6 roles assessed, 1 qualified and promoted (JumpCloud), 1 canonical duplicate rejected (ProHance), 2 excluded for fit/domain gaps, 1 retrieval/coverage error, and no finish timestamp. It read 135 existing Applications and read back one matching JumpCloud identity among 136 rows; no Sources Inbox write.
+- [x] **Failure truth preserved:** JumpCloud had accessible official-board/direct-form evidence and was promoted; Constantinople/BlueOptima were held for specialized-domain gaps, AIMLEAP/Hyperproof were not fully verified. The run did not advance last-success, and the tracker still identifies Nov 23 as the last recorded successful cycle.
+- [ ] **Scheduler/health closure:** `__System Health` remains stale/BLOCKED/OPEN; the Dec 2 failed cycle does not establish scheduler health or terminal observability, and Nov 29-Dec 1 have historical missing telemetry.
+- [ ] **Release blockers unchanged:** FL-146 owner-only OAuth renewal, FL-096/FL-098, FL-143/144/145, runtime identity, versioned telemetry, approval-first PDF/renderer and business-outcome evidence remain open.
+
+**Decision:** The Dec 2 scheduled worker produced one independently read-back promotion but still failed its bounded cycle because coverage/retrieval was incomplete and terminal finish evidence was unavailable. This is useful source/runtime evidence, not a scheduler-health PASS. Overall product DoD remains **INCOMPLETE / RELEASE HOLD**. No worker, trigger, protected configuration, or deployment was changed by this monitor.
