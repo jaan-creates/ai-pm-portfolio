@@ -883,6 +883,6 @@ button {
 }
 @media (max-width: 560px) {
   .personal-grid {
-    column-count: 1;
+    column-count: 2;
   }
 }
