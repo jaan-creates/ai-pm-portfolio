@@ -196,10 +196,6 @@ function usefulFact(item: Item) {
   return candidates.find((value) => value?.trim())?.trim() ?? "";
 }
 
-function previewFrom(item: Item) {
-  return previewCandidatesFrom(item)[0] ?? null;
-}
-
 function previewCandidatesFrom(item: Item) {
   const metadata = item.ai_metadata;
   const candidates: string[] = [];
@@ -250,9 +246,22 @@ export function PersonalLibrary() {
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
   const autoReprocessIds = useRef(new Set<string>());
-  const [evidenceAssets, setEvidenceAssets] = useState<EvidenceAsset[]>([]);
+  const [evidenceAssetsState, setEvidenceAssetsState] = useState<{ itemId: string; assets: EvidenceAsset[] } | null>(null);
+  const evidenceAssets = selectedItem && evidenceAssetsState?.itemId === selectedItem.id ? evidenceAssetsState.assets : [];
   const [evidenceBusy, setEvidenceBusy] = useState(false);
-  const [serverMatchIds, setServerMatchIds] = useState<Set<string> | null>(null);
+  const [serverMatches, setServerMatches] = useState<{ query: string; ids: Set<string> } | null>(null);
+  const normalizedQuery = query.trim().toLowerCase();
+  const serverMatchIds = normalizedQuery.length >= 2 && serverMatches?.query === normalizedQuery ? serverMatches.ids : null;
+  const [clockNow, setClockNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const initialTick = window.setTimeout(() => setClockNow(Date.now()), 0);
+    const interval = window.setInterval(() => setClockNow(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(initialTick);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const loadItems = useCallback(async () => {
     if (!supabase) return;
@@ -273,10 +282,7 @@ export function PersonalLibrary() {
   useEffect(() => { void loadItems(); }, [loadItems]);
 
   useEffect(() => {
-    if (!selectedItem || !supabase) {
-      setEvidenceAssets([]);
-      return;
-    }
+    if (!selectedItem || !supabase) return;
     let cancelled = false;
     setEvidenceBusy(true);
     void (async () => {
@@ -287,7 +293,7 @@ export function PersonalLibrary() {
         const response = await fetch(`/v1/items/${selectedItem.id}/assets`, { headers: { Authorization: `Bearer ${accessToken}` } });
         if (!response.ok) return;
         const payload = await response.json() as { assets?: EvidenceAsset[] };
-        if (!cancelled) setEvidenceAssets(payload.assets ?? []);
+        if (!cancelled) setEvidenceAssetsState({ itemId: selectedItem.id, assets: payload.assets ?? [] });
       } finally {
         if (!cancelled) setEvidenceBusy(false);
       }
@@ -315,25 +321,22 @@ export function PersonalLibrary() {
   }, [busy, items, loadItems, supabase]);
 
   const weeklyReview = useMemo(() => {
-    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    if (clockNow === null) return [];
+    const cutoff = clockNow - 7 * 24 * 60 * 60 * 1000;
     return items
       .filter((item) => item.status === "pending" && new Date(item.saved_at).getTime() < cutoff)
       .sort((a, b) => new Date(a.saved_at).getTime() - new Date(b.saved_at).getTime())
       .slice(0, 4);
-  }, [items]);
+  }, [items, clockNow]);
 
   const outcomeCounts = useMemo(() => ({
     acted: items.filter((item) => item.status === "completed" || item.status === "reference").length,
     awaiting: items.filter((item) => item.status === "pending").length,
   }), [items]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     const value = query.trim();
-    if (value.length < 2) {
-      setServerMatchIds(null);
-      return;
-    }
+    if (value.length < 2) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -343,7 +346,7 @@ export function PersonalLibrary() {
         const response = await fetch("/v1/search", { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: value }) });
         if (!response.ok) return;
         const payload = await response.json() as { results?: Array<{ id: string }> };
-        if (!cancelled) setServerMatchIds(new Set((payload.results ?? []).map((result) => result.id)));
+        if (!cancelled) setServerMatches({ query: value.toLowerCase(), ids: new Set((payload.results ?? []).map((result) => result.id)) });
       } catch {
         // Local filtering remains the safe fallback when server recall is unavailable.
       }
@@ -434,12 +437,7 @@ export function PersonalLibrary() {
     }
   }
 
-  async function deleteItem(itemId: string) {
-    if (!window.confirm("Remove this save from your library?")) return;
-    await updateItemStatus(itemId, "deleted" as never);
-  }
-
-  async function copySource(url: string) {
+    async function copySource(url: string) {
     await navigator.clipboard.writeText(url);
     setSourceMessage("Copied");
     window.setTimeout(() => setSourceMessage(null), 1600);
