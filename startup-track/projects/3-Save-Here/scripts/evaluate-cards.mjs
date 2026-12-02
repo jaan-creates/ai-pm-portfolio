@@ -24,7 +24,9 @@ const checks = [
   ["social metadata is suppressed", file.includes("function usefulSummary") && file.includes("likes?") && file.includes("posted|published")],
   ["intent filters are source-aware", file.includes("const kind = sourceKind") && file.includes('kind === "youtube"')],
   ["derived tags have a fallback", file.includes("function derivedTags") && file.includes("suggested_tags")],
-  ["masonry layout is content-aware", css.includes("personal-grid{column-count:3") && css.includes("break-inside:avoid")],
+  ["saved items use two-column masonry", css.includes("column-count: 2") && css.includes("break-inside: avoid")],
+  ["masonry stacks into one column on small phones", css.includes("@media (max-width: 560px)") && css.includes("column-count: 1")],
+  ["card text and media keep natural heights", css.includes("height: auto") && css.includes("max-height: none") && css.includes("-webkit-line-clamp: unset")],
   ["metadata text is normalized", file.includes("stripSocialPrefix") && file.includes("replaceAll")],
 ];
 const rows = checks.map(([id, passed]) => ({ id, passed }));
