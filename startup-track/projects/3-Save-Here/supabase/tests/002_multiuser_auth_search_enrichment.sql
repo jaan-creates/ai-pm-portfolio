@@ -1,6 +1,6 @@
 begin;
 
-select plan(27);
+select plan(30);
 
 insert into public.user_invites(email) values
   ('rls-a@example.test'), ('rls-b@example.test');
@@ -31,6 +31,9 @@ from public.items where canonical_url = 'https://a.example.test';
 insert into public.jobs(id, owner_id, item_id, job_type, status)
 select '20000000-0000-4000-8000-000000000002', owner_id, id, 'extract', 'queued'
 from public.items where canonical_url = 'https://b.example.test';
+insert into public.jobs(id, owner_id, item_id, job_type, status)
+select '20000000-0000-4000-8000-000000000003', owner_id, id, 'extract', 'queued'
+from public.items where canonical_url = 'https://a.example.test';
 
 select has_table('public', 'user_invites', 'invite allowlist exists');
 select has_column('public', 'items', 'thumbnail_url', 'items store thumbnail URLs');
@@ -78,6 +81,14 @@ select is(public.reserve_ai_title_budget(
   (select id from public.items where canonical_url = 'https://b.example.test'),
   date_trunc('month', now())::date, 0.25, 0.25
 ), false, 'AI call is denied when the monthly cap is reached');
+select is(public.reserve_ai_title_budget(
+  '20000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001',
+  (select id from public.items where canonical_url = 'https://a.example.test'),
+  (date_trunc('month', now()) + interval '1 month')::date, 0.25, 0.25
+), true, 'a new month can reserve its independent budget');
+select is(public.release_ai_title_budget('20000000-0000-4000-8000-000000000003'), true, 'failed provider call releases the reservation');
+select is((select reserved_inr from public.ai_title_budget_months where month_start = (date_trunc('month', now()) + interval '1 month')::date), 0::numeric, 'released budget is available again');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
