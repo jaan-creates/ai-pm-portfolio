@@ -34,7 +34,7 @@ function request(path: string, body?: unknown, bearer = token) {
 }
 
 const routes = {
-  search: (bearer?: string) => search(request("v1/search", { query: "lighting   office" }, bearer)),
+  search: (bearer?: string) => search(request("v1/search", { query: "lighting   office" }, bearer === undefined ? `bearer ${token}` : bearer)),
   export: (bearer?: string) => exportLibrary(request("v1/export", undefined, bearer)),
   restore: (bearer?: string) => validateImport(request("v1/import/validate", {
     format: "save-here-export", version: 1, items: [base], assets: [],
