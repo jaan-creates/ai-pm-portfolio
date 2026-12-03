@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
+import { SaveLinkForm } from "@/components/save-link-form";
+
 type AiMetadata = {
   preview_image_url?: string;
   preview_description?: string;
@@ -531,6 +533,8 @@ export function PersonalLibrary() {
         </>
       )}
 
+      <SaveLinkForm onSaved={async () => { setQuery(""); setViewFilter("all"); await loadItems(); }} />
+
       <div className="personal-toolbar">
         <label className="search-box"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by what you remember…" aria-label="Search your saved items" /></label>
       </div>
@@ -540,7 +544,7 @@ export function PersonalLibrary() {
 
       {error && <p className="auth-message" role="alert">{error}</p>}
       {busy && <div className="library-loading">Loading your saves…</div>}
-      {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Use the iPhone Share Sheet Shortcut, then return here to find it.</p></div>}
+      {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Paste a link above to save it to this Google account.</p></div>}
 
       {!busy && items.length > 0 && (
         <section className="weekly-review" aria-label="Weekly review">
