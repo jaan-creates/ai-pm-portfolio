@@ -80,7 +80,6 @@ export function AuthGate() {
           <h1>Your saves belong to you.</h1>
           <p className="auth-lede">Sign in with your invited Google account to open your private library.</p>
           <button className="google-button" type="button" onClick={signInWithGoogle}><GoogleMark /> <span>Continue with Google</span></button>
-          <button className="google-button" type="button" onClick={signInWithGoogle}><GoogleMark /> <span>Continue with Google</span></button>
           {message && <p className="auth-message" role="status">{message}</p>}
         </section>
       </main>
