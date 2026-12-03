@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function titleWithinLimit(value: string) {
-  return value.trim().replace(/^["'“”]+|["'“”]+$/g, "").split(/\\s+/).filter(Boolean).slice(0, 30).join(" ");
+  return value.trim().replace(/^["'“”]+|["'“”]+$/g, "").split(/\s+/).filter(Boolean).slice(0, 30).join(" ");
 }
 
 async function generateAiTitle(context: string, apiKey: string) {
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
           try {
             const metadata = enrichedItem?.ai_metadata && typeof enrichedItem.ai_metadata === "object" ? enrichedItem.ai_metadata as Record<string, unknown> : {};
             const generated = await generateAiTitle(
-              [enrichedItem?.title, metadata.preview_description, enrichedItem?.user_note].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n"),
+              [enrichedItem?.title, metadata.preview_description, enrichedItem?.user_note].filter((value) => typeof value === "string" && value.trim()).join("\n\n"),
               apiKey,
             );
             const { error: settleError } = await admin.client.rpc("settle_ai_title_budget", {
