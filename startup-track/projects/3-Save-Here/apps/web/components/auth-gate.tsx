@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { configureSupabaseBrowserClient, createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { PersonalLibrary } from "@/components/personal-library";
+import { oauthCallbackMessage } from "@/lib/oauth-callback";
 import type { Session } from "@supabase/supabase-js";
 
 function GoogleMark() {
@@ -12,7 +13,7 @@ function GoogleMark() {
 
 export function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(() => typeof window === "undefined" ? null : oauthCallbackMessage(window.location.search, window.location.hash));
   const [busy, setBusy] = useState(true);
   const [configError, setConfigError] = useState(false);
   const [supabase, setSupabase] = useState(() => createSupabaseBrowserClient());
@@ -35,7 +36,8 @@ export function AuthGate() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (active && error) setMessage((current) => current ?? "Sign-in could not finish. Please use an invited Google account.");
       if (active) {
         setSession(data.session);
         setBusy(false);
