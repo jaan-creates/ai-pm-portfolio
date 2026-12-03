@@ -76,7 +76,7 @@ describe("worker AI title budget", () => {
       p_job_id: job.id, p_prompt_tokens: 80, p_completion_tokens: 40,
     }));
     const titleUpdate = updates.find((value) => value.title_source === "ai");
-    expect(String(titleUpdate?.title).split(/\\s+/)).toHaveLength(30);
+    expect(String(titleUpdate?.title).split(/\s+/)).toHaveLength(30);
   });
 
   it("keeps the source title and skips OpenAI when budget is exhausted", async () => {
