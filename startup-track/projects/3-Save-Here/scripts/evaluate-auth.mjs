@@ -9,11 +9,10 @@ const runtimeConfig = readFileSync(resolve(root, "apps/web/app/api/auth/config/r
 const includes = (source, value) => source.includes(value);
 
 const checks = [
-  ["Google OAuth uses Supabase provider", includes(authGate, 'signInWithOAuth') && includes(authGate, 'provider: "google"')],
+  ["Invited users authenticate with Google OAuth", includes(authGate, 'signInWithOAuth') && includes(authGate, 'provider: "google"') && includes(authGate, "invited Google account")],
   ["OAuth returns to the current origin", includes(authGate, "redirectTo: window.location.origin")],
-  ["Magic-link fallback remains available", includes(authGate, "signInWithOtp")],
-  ["OAuth failure explains fallback", includes(authGate, "Use email sign-in instead")],
-  ["Disabled Google provider is explained", includes(authGate, "provider is not enabled") && includes(authGate, "enable Google in Supabase")],
+  ["Invite-only screen has no email signup fallback", !includes(authGate, "signInWithOtp") && !includes(authGate, "Use email sign-in")],
+  ["Google provider failures point to the pilot administrator", includes(authGate, "provider is not enabled") && includes(authGate, "contact the Save Here administrator")],
   ["Google button has an accessible branded mark", includes(authGate, "GoogleMark") && includes(authGate, "aria-hidden=\"true\"")],
   ["Session listener updates the account view", includes(authGate, "onAuthStateChange")],
   ["Sign out remains available", includes(library, "signOut")],
