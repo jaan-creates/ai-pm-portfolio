@@ -13,8 +13,8 @@ const TAG_RULES: Array<[string, RegExp]> = [
   ["recipe", /\b(recipe|cook|cooking|ingredients|meal|oats|sandwich|dessert)\b/i],
   ["fitness", /\b(fitness|workout|gym|exercise|training|squat|press|yoga)\b/i],
   ["shopping", /\b(buy|shop|price|deal|product|review)\b/i],
-  ["travel", /\b(travel|trip|hotel|flight|visit|tour)\b/i],
-  ["learning", /\b(learn|guide|tutorial|course|how[- ]to|explained)\b/i],
+  ["travel", /\b(travel|trip|hotel|flight|visit|tour(?:ism)?|stays|staycation|places?|locations?|restaurant|cafe|beach|destination|itinerary)\b/i],
+  ["learning", /\b(learn|guide|tutorial|course|how[- ]to|explained|skills?|coding|engineer(?:s|ing)?)\b/i],
   ["news", /\b(news|report|analysis|politics|history)\b/i],
 ];
 
@@ -250,14 +250,15 @@ export async function enrichCapturedItem(
 
   const { data: item } = await client
     .from("items")
-    .select("title,user_note,ai_metadata,search_document")
+    .select("title,title_source,thumbnail_url,thumbnail_source,user_note,ai_metadata,search_document")
     .eq("id", itemId)
     .eq("owner_id", ownerId)
     .maybeSingle();
   if (!item) return false;
 
+  const imageSource = pageMetadata?.imageUrl ? "public_page" : oembedMetadata?.imageUrl ? "youtube_oembed" : "youtube_thumbnail";
   const currentMetadata = item.ai_metadata && typeof item.ai_metadata === "object" ? item.ai_metadata : {};
-  const suggestedTags = deriveSuggestedTags(sourceUrl, metadata.title, metadata.description);
+  const suggestedTags = deriveSuggestedTags(sourceUrl, [metadata.title, item.title].filter(Boolean).join(" "), [metadata.description, item.user_note].filter(Boolean).join(" "));
   const nextMetadata = {
     ...currentMetadata,
     ...(metadata.description ? { preview_description: metadata.description } : {}),
@@ -270,12 +271,14 @@ export async function enrichCapturedItem(
   const existingTitle = typeof item.title === "string" ? normalizeExtractedText(item.title) : null;
   const extractedTitle = metadata.title ? normalizeExtractedText(metadata.title) : null;
   const fallbackTitle = metadata.description ? normalizeExtractedText(metadata.description).split(/[.!?]/)[0] : null;
-  const nextTitle = !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
+  const nextTitle = item.title_source === "user" || !isGenericTitle(existingTitle) ? existingTitle : (extractedTitle || fallbackTitle || existingTitle);
   const nextSearch = [nextTitle, metadata.description, item.user_note, item.search_document].filter(Boolean).join("\n");
   const { error: updateError } = await client
     .from("items")
     .update({
       title: nextTitle,
+      thumbnail_url: metadata.imageUrl || item.thumbnail_url || null,
+      thumbnail_source: metadata.imageUrl ? imageSource : item.thumbnail_source || null,
       ai_metadata: nextMetadata,
       topics: suggestedTags,
       search_document: nextSearch,
@@ -284,6 +287,7 @@ export async function enrichCapturedItem(
       enrichment_version: "deterministic-link-v1",
     })
     .eq("id", itemId)
-    .eq("owner_id", ownerId);
+    .eq("owner_id", ownerId)
+    .eq("title_source", item.title_source ?? "source");
   return !updateError;
 }

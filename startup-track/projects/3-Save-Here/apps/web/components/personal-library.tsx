@@ -7,6 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
+import { SaveLinkForm } from "@/components/save-link-form";
+
+import { EditableCardTitle } from "@/components/editable-card-title";
+import { categoryOptions, libraryGroup, matchesLibraryGroup, semanticTags, type LibraryGroup } from "@/lib/library-grouping";
+
 type AiMetadata = {
   preview_image_url?: string;
   preview_description?: string;
@@ -28,6 +33,8 @@ type EvidenceAsset = {
 type Item = {
   id: string;
   title: string | null;
+  title_source: string;
+  thumbnail_url: string | null;
   user_note: string | null;
   original_url: string | null;
   canonical_url: string | null;
@@ -103,6 +110,7 @@ function formatLabel(item: Item) {
 }
 
 function cardTitle(item: Item, source: string, kind: string, description: string) {
+  if (item.title_source === "user" && cleanText(item.title)) return cleanText(item.title);
   const metadata = item.ai_metadata ?? {};
   const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
   const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
@@ -140,19 +148,8 @@ function matchExplanation(item: Item, query: string) {
   if (item.source_domain?.toLowerCase().includes(value)) return "Matched in the source";
   return "Searched title, note, source, and extracted context";
 }
-function matchesIntent(item: Item, filter: "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas") {
-  if (filter === "all") return true;
-  const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
-  const explicit = cleanText(item.intent).toLowerCase();
-  const text = [item.title, item.user_note, item.content_type, ...(item.topics ?? []), item.ai_metadata?.preview_description]
-    .map(cleanText).join(" ").toLowerCase();
-  const isExplicit = explicit && explicit !== "unknown" && explicit !== "unspecified";
-  if (filter === "watch") return Boolean(isExplicit && explicit.includes("watch")) || kind === "youtube" || (kind === "instagram" && item.content_type.toLowerCase().includes("reel")) || /\b(?:video|reel|podcast)\b/.test(text);
-  if (filter === "read") return Boolean(isExplicit && explicit.includes("read")) || (kind === "web" && /\b(?:article|essay|paper|blog|documentation)\b/.test(text));
-  if (filter === "recipes") return /\b(?:recipe|cook(?:ing)?|ingredients?|dinner|lunch|breakfast|oats|sandwich)\b/.test(text);
-  if (filter === "buy") return Boolean(isExplicit && explicit.includes("buy")) || /\b(?:buy|shop(?:ping)?|product|price|ecommerce|store)\b/.test(text);
-  if (filter === "places") return Boolean(isExplicit && explicit.includes("place")) || /\b(?:place|restaurant|cafe|hotel|travel|location|destination)\b/.test(text);
-  return Boolean(isExplicit && explicit.includes("idea")) || /\b(?:idea|inspiration|reference|learn|project)\b/.test(text);
+function matchesIntent(item: Item, filter: LibraryGroup) {
+  return matchesLibraryGroup(item, filter);
 }
 
 function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
@@ -165,7 +162,7 @@ function initials(email: string) {
 }
 
 function derivedTags(item: Item, kind: string, format: string, description: string) {
-  const raw = [...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])]
+  const raw = [...semanticTags(item), ...(item.topics ?? []), ...(item.ai_metadata?.suggested_tags ?? [])]
     .map(cleanText)
     .filter(Boolean);
   const text = [item.title, description, item.content_type, item.intent].map(cleanText).join(" ").toLowerCase();
@@ -199,7 +196,7 @@ function usefulFact(item: Item) {
 function previewCandidatesFrom(item: Item) {
   const metadata = item.ai_metadata;
   const candidates: string[] = [];
-  for (const candidate of [metadata?.preview_image_url, metadata?.thumbnail_url, metadata?.image_url, metadata?.og_image_url, metadata?.open_graph_image_url, metadata?.preview_url, metadata?.thumbnail, metadata?.image]) {
+  for (const candidate of [item.thumbnail_url, metadata?.preview_image_url, metadata?.thumbnail_url, metadata?.image_url, metadata?.og_image_url, metadata?.open_graph_image_url, metadata?.preview_url, metadata?.thumbnail, metadata?.image]) {
     if (typeof candidate === "string" && /^https?:\/\//i.test(candidate) && !candidates.includes(candidate)) candidates.push(candidate);
   }
   const source = item.original_url ?? item.canonical_url;
@@ -242,6 +239,10 @@ export function PersonalLibrary() {
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [uploading, setUploading] = useState(false);
   const [rerunningItemId, setRerunningItemId] = useState<string | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [savingCategoryId, setSavingCategoryId] = useState<string | null>(null);
+  const [categoryMessage, setCategoryMessage] = useState<string | null>(null);
+  const [titleEditMessage, setTitleEditMessage] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
@@ -268,7 +269,7 @@ export function PersonalLibrary() {
     setBusy(true);
     setError(null);
     const [{ data, error: loadError }, { data: userData }] = await Promise.all([
-      supabase.from("items").select("id,title,user_note,original_url,canonical_url,source_domain,content_type,intent,capture_quality,processing_status,status,saved_at,topics,ai_metadata").is("deleted_at", null).order("saved_at", { ascending: false }),
+      supabase.from("items").select("id,title,title_source,thumbnail_url,user_note,original_url,canonical_url,source_domain,content_type,intent,capture_quality,processing_status,status,saved_at,topics,ai_metadata").is("deleted_at", null).order("saved_at", { ascending: false }),
       supabase.auth.getUser(),
     ]);
     setProfileEmail(userData.user?.email ?? "");
@@ -371,11 +372,13 @@ export function PersonalLibrary() {
         item.original_url,
         item.content_type,
         item.intent,
+        ...semanticTags(item),
+        libraryGroup(item),
         ...(item.topics ?? []),
         typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "",
         ...(Array.isArray(item.ai_metadata?.suggested_tags) ? item.ai_metadata.suggested_tags : []),
       ].some((field) => String(field ?? "").toLowerCase().includes(value));
-      const matchesQuery = !value || (serverMatchIds ? serverMatchIds.has(item.id) : localMatch);
+      const matchesQuery = !value || (localMatch || Boolean(serverMatchIds?.has(item.id)));
       return matchesStatus && matchesQuery;
     });
   }, [items, query, serverMatchIds, viewFilter]);
@@ -425,7 +428,55 @@ export function PersonalLibrary() {
     }
   }
 
-    async function copySource(url: string) {
+    async function saveTitle(item: Item, title: string): Promise<boolean> {
+    if (!supabase) return false;
+    setSavingTitle(true);
+    setTitleEditMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data.session?.access_token;
+      if (!accessToken) throw new Error("Your session expired. Please sign in again.");
+      const response = await fetch(`/v1/items/${item.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      const payload = await response.json().catch(() => null) as { item?: Item; error?: string } | null;
+      if (!response.ok || !payload?.item) throw new Error(payload?.error ?? "Could not update the title");
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, ...payload.item } : entry));
+      setSelectedItem((current) => current?.id === item.id ? { ...current, ...payload.item } : current);
+      setTitleEditMessage("Title saved.");
+      return true;
+    } catch (titleError) {
+      setTitleEditMessage(titleError instanceof Error ? titleError.message : "Could not update the title");
+      return false;
+    } finally {
+      setSavingTitle(false);
+    }
+  }
+
+  async function saveCategory(item: Item, intent: string) {
+    if (!supabase) return;
+    setSavingCategoryId(item.id);
+    setCategoryMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Your session expired. Sign in again.");
+      const response = await fetch(`/v1/items/${item.id}`, {
+        method: "PATCH", headers: { Authorization: `Bearer ${data.session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ intent }),
+      });
+      const payload = await response.json() as { item?: Item; error?: string };
+      if (!response.ok || !payload.item) throw new Error(payload.error || "Could not save category.");
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, ...payload.item } : entry));
+      setSelectedItem((current) => current?.id === item.id ? { ...current, ...payload.item } : current);
+      setCategoryMessage("Category saved.");
+    } catch (failure) {
+      setCategoryMessage(failure instanceof Error ? failure.message : "Could not save category.");
+    } finally { setSavingCategoryId(null); }
+  }
+
+  async function copySource(url: string) {
     await navigator.clipboard.writeText(url);
     setSourceMessage("Copied");
     window.setTimeout(() => setSourceMessage(null), 1600);
@@ -504,6 +555,8 @@ export function PersonalLibrary() {
         </>
       )}
 
+      <SaveLinkForm onSaved={async () => { setQuery(""); setViewFilter("all"); await loadItems(); }} />
+
       <div className="personal-toolbar">
         <label className="search-box"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by what you remember…" aria-label="Search your saved items" /></label>
       </div>
@@ -512,8 +565,9 @@ export function PersonalLibrary() {
       </div>
 
       {error && <p className="auth-message" role="alert">{error}</p>}
+      {categoryMessage && <p className="auth-message" role="status">{categoryMessage}</p>}
       {busy && <div className="library-loading">Loading your saves…</div>}
-      {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Use the iPhone Share Sheet Shortcut, then return here to find it.</p></div>}
+      {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Paste a link above to save it to this Google account.</p></div>}
 
       {!busy && items.length > 0 && (
         <section className="weekly-review" aria-label="Weekly review">
@@ -557,7 +611,13 @@ export function PersonalLibrary() {
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
               <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
               <div className="media-card-copy">
+                <EditableCardTitle title={title} disabled={savingTitle} onSave={(value) => saveTitle(item, value)} />
                 <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
+                <label className="card-category" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                  <span>Keep for</span><select aria-label={`Category for ${title}`} value={item.intent || "unknown"} disabled={savingCategoryId === item.id} onChange={(event) => void saveCategory(item, event.target.value)}>
+                    {categoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
                 {(enrichmentPending || enrichmentFailed) && <div className="enrichment-status" onClick={(event) => event.stopPropagation()}><span>{enrichmentPending ? "Finding details…" : "Details unavailable"}</span>{enrichmentFailed && <button type="button" onClick={() => void reprocessItem(item.id)} disabled={rerunningItemId === item.id}>{rerunningItemId === item.id ? "Retrying…" : "Retry"}</button>}</div>}
                 {fact && <p className="metadata-fact">{fact}</p>}
                 {description && <p className="metadata-summary">{visibleDescription} {description.length > 180 && <button className="show-more-button" type="button" onClick={() => setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })}>{isExpanded ? "Show less" : "Show more"}</button>}</p>}
@@ -582,6 +642,17 @@ export function PersonalLibrary() {
               return <>
                 <PreviewVisual key={`detail-${selectedItem.id}-${detailCandidates.join("|")}`} candidates={detailCandidates} itemTitle={detailTitle} />
                 <h2>{detailTitle}</h2>
+                <form className="detail-section" onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const title = String(new FormData(form).get("title") ?? "").trim();
+                  if (title) void saveTitle(selectedItem, title);
+                }}>
+                  <label className="detail-label" htmlFor="saved-title">Edit title</label>
+                  <input id="saved-title" name="title" defaultValue={selectedItem.title ?? detailTitle} maxLength={240} required />
+                  <button className="capture-button" type="submit" disabled={savingTitle}>{savingTitle ? "Saving…" : "Save title"}</button>
+                  {titleEditMessage && <p role="status">{titleEditMessage}</p>}
+                </form>
                 <p className="detail-source">{selectedItem.source_domain || displayLabel(selectedItem.content_type)} · {selectedItem.status === "pending" ? "Saved" : displayLabel(selectedItem.status)}</p>
                 {detailUrl && <div className="detail-source-actions">
                   <button type="button" onClick={() => void copySource(detailUrl)}>Copy link</button>

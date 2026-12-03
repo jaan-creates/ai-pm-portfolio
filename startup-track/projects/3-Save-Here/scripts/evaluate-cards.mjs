@@ -4,7 +4,11 @@ import { resolve } from "node:path";
 const root = resolve(new URL(".", import.meta.url).pathname, "..");
 const file = readFileSync(resolve(root, "apps/web/components/personal-library.tsx"), "utf8");
 const css = readFileSync(resolve(root, "apps/web/app/globals.css"), "utf8");
+const editor = readFileSync(resolve(root, "apps/web/components/editable-card-title.tsx"), "utf8");
 const checks = [
+  ["saved titles render on cards and can be edited directly", file.includes("<EditableCardTitle title={title}") && editor.includes("<h3>{title}</h3>") && editor.includes("Save title")],
+  ["users can correct each saved category", file.includes("card-category") && file.includes("saveCategory(item, event.target.value)")],
+  ["grouping uses purpose before format", file.includes("matchesLibraryGroup") && file.includes("semanticTags(item)")],
   ["source pill strips www prefix", file.includes("function sourceLabel") && file.includes("www")],
   ["content-first visual container", file.includes("media-card-visual")],
   ["format is source-aware", file.includes("card-source") && file.includes("formatLabel(item)")],

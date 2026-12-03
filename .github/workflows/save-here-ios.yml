@@ -1,0 +1,75 @@
+name: Save Here iOS build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: save-here-ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: Detect iOS changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      quality: ${{ steps.scope.outputs.quality }}
+      ios: ${{ steps.scope.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Test release scope decisions
+        run: node --test .github/scripts/save-here-scope.test.mjs
+      - id: scope
+        name: Detect affected release checks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node .github/scripts/save-here-scope.mjs
+  compile-ios:
+    needs: scope
+    if: needs.scope.outputs.ios == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: startup-track/projects/3-Save-Here/apps/ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate native app configuration
+        run: plutil -lint Host/Info.plist Host/SaveRecall.entitlements ShareExtension/Info.plist ShareExtension/ShareExtension.entitlements
+      - name: Build host app and embedded Share Extension without signing
+        run: |
+          xcodebuild -project SaveRecall.xcodeproj -target SaveRecall \
+            -configuration Release -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+  ios-build:
+    needs: [scope, compile-ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify native release gate
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          REQUIRED: ${{ needs.scope.outputs.ios }}
+          BUILD_RESULT: ${{ needs.compile-ios.result }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$REQUIRED" in
+            true) test "$BUILD_RESULT" = success ;;
+            false) test "$BUILD_RESULT" = skipped ;;
+            *) exit 1 ;;
+          esac

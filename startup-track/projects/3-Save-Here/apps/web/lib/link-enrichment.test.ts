@@ -31,3 +31,8 @@ describe("deterministic link enrichment", () => {
     expect(isSafePublicUrl("https://example.com/item")).toBe(true);
   });
 });
+
+it("derives useful tags from travel and learning context", () => {
+  expect(deriveSuggestedTags("https://example.com/post", "Stay in Munnar", "Hotel staycation")).toContain("travel");
+  expect(deriveSuggestedTags("https://example.com/post", "Workflow for AI Coding", "Skills for engineers")).toContain("learning");
+});

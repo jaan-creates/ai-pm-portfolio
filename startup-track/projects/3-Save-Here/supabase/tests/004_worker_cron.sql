@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select ok(exists(select 1 from pg_extension where extname='pg_cron'), 'Cron extension installed');
+select ok(exists(select 1 from pg_extension where extname='pg_net'), 'HTTP extension installed');
+select ok(to_regprocedure('save_here_private.invoke_enrichment_worker()') is not null, 'Scheduler entry point exists');
+select ok(not has_function_privilege('anon','save_here_private.invoke_enrichment_worker()','EXECUTE'), 'Anon cannot invoke scheduler');
+select ok(not has_function_privilege('authenticated','save_here_private.invoke_enrichment_worker()','EXECUTE'), 'Users cannot invoke scheduler');
+select throws_ok('select save_here_private.invoke_enrichment_worker()', '55000', 'Worker scheduler is not configured', 'Missing Vault config prevents outbound request');
+select is((select schedule from cron.job where jobname='save-here-enrichment'), '*/5 * * * *', 'Five minute schedule');
+select is((select active from cron.job where jobname='save-here-enrichment'), false, 'Scheduler starts disabled pending deployed-worker verification');
+select * from finish();
+rollback;

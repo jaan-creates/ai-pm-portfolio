@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { LockKeyhole, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { configureSupabaseBrowserClient, createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { PersonalLibrary } from "@/components/personal-library";
+import { oauthCallbackMessage } from "@/lib/oauth-callback";
 import type { Session } from "@supabase/supabase-js";
 
 function GoogleMark() {
@@ -12,8 +13,7 @@ function GoogleMark() {
 
 export function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(() => typeof window === "undefined" ? null : oauthCallbackMessage(window.location.search, window.location.hash));
   const [busy, setBusy] = useState(true);
   const [configError, setConfigError] = useState(false);
   const [supabase, setSupabase] = useState(() => createSupabaseBrowserClient());
@@ -36,7 +36,8 @@ export function AuthGate() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (active && error) setMessage((current) => current ?? "Sign-in could not finish. Please use an invited Google account.");
       if (active) {
         setSession(data.session);
         setBusy(false);
@@ -52,7 +53,7 @@ export function AuthGate() {
   async function signInWithGoogle() {
     setMessage(null);
     if (!supabase) {
-      setMessage("Google sign-in is temporarily unavailable. Use email sign-in instead.");
+      setMessage("Google sign-in is temporarily unavailable. Please try again shortly.");
       return;
     }
     const { error } = await supabase.auth.signInWithOAuth({
@@ -61,23 +62,10 @@ export function AuthGate() {
     });
     if (error) {
       const providerDisabled = error.code === "validation_failed" || error.message.toLowerCase().includes("provider is not enabled");
-      setMessage(providerDisabled ? "Google sign-in is not enabled yet. Use email sign-in, or enable Google in Supabase Auth → Providers." : "Google sign-in could not start. Use email sign-in instead.");
+      setMessage(providerDisabled ? "Google sign-in is not enabled yet. Please contact the Save Here administrator." : "Google sign-in could not start. Please try again shortly.");
     }
   }
 
-  async function sendLink(event: FormEvent) {
-    event.preventDefault();
-    setMessage(null);
-    if (!supabase) {
-      setMessage("Email sign-in is temporarily unavailable. Please try again shortly.");
-      return;
-    }
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
-    });
-    setMessage(error ? error.message : "Check your email for the secure sign-in link.");
-  }
 
   if (configError && !supabase) {
     return <main className="auth-screen"><section className="auth-card"><p className="auth-message" role="alert">Sign-in configuration is unavailable.</p></section></main>;
@@ -92,14 +80,8 @@ export function AuthGate() {
           <div className="auth-brand"><span className="auth-brand-mark"><Sparkles size={18} /></span><span>Save Here</span></div>
           <p className="kicker">Private library</p>
           <h1>Your saves belong to you.</h1>
-          <p className="auth-lede">Sign in with Google for a faster return, or use a one-time email link.</p>
+          <p className="auth-lede">Sign in with your invited Google account to open your private library.</p>
           <button className="google-button" type="button" onClick={signInWithGoogle}><GoogleMark /> <span>Continue with Google</span></button>
-          <div className="auth-divider" aria-hidden="true"><span>or use email</span></div>
-          <form onSubmit={sendLink}>
-            <label htmlFor="owner-email">Email address</label>
-            <input id="owner-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" />
-            <button className="capture-button" type="submit"><LockKeyhole size={17} /> Email me a sign-in link</button>
-          </form>
           {message && <p className="auth-message" role="status">{message}</p>}
         </section>
       </main>
