@@ -2,7 +2,7 @@
 
 ## Create the first owner
 
-Create the single owner in Supabase Authentication. Copy the owner UUID; do not copy the password into the repository or chat.
+Invite the Google email in the private user_invites table, then let that person sign in through the app. Ownership comes from the verified Supabase session. Email/password, magic-link and OTP sign-in are disabled for this Google-only pilot. Existing Google identities are preserved.
 
 ## Create an iPhone capture token
 
@@ -77,6 +77,21 @@ Keep the optional note prompt user-facing as **Context (optional)**. The request
 
 ## Link enrichment worker and AI titles
 
-The Vercel deployment should run `/api/jobs/process` every five minutes. Set `CRON_SECRET` in Vercel; scheduled requests must include the matching bearer token. Each run claims up to two queued/retry jobs, and abandoned running jobs are recoverable after a 15-minute lease. Retry exhaustion leaves the item visibly partial/link-only and the job failed.
+Supabase Cron invokes the Vercel `/api/jobs/process` endpoint every five minutes. Vercel Hobby cannot schedule that interval. Both Vercel config files therefore have empty cron definitions.
+
+Keep Vercel's server-only CRON_SECRET equal to the named Vault secret `save_here_worker_secret`; the Vault URL `save_here_worker_url` is the production HTTPS worker endpoint. Do not set a different ENRICHMENT_WORKER_SECRET because it takes precedence. Never put these values in client code or Git.
+
+Migration 20261203104735 creates a disabled schedule. After the reviewed app is deployed, invoke `save_here_private.invoke_enrichment_worker()` as an administrator and inspect the corresponding `net._http_response` status, timeout and error fields. Do not publish request headers. Enable the named schedule only after an authenticated 200 response:
+
+```sql
+select cron.alter_job(jobid, active := true)
+from cron.job where jobname = 'save-here-enrichment';
+```
+
+Inspect `cron.job_run_details` and HTTP outcomes; a successful SQL scheduling call alone does not prove a successful HTTP worker run. Each run claims two jobs. Abandoned running jobs are recovered after a 15-minute lease. Retry exhaustion leaves a visible partial/link-only item and failed job.
 
 AI titles are off unless `FEATURE_OPENAI_ENRICHMENT=true` and the server-only `OPENAI_API_KEY` are configured. The worker reserves ₹1 from the database ledger before each provider call, with a hard maximum monthly budget of ₹750. Provider failures release the reservation. Leave AI off until current CI, title editing, and a capped live pilot are verified.
+
+## Account-specific capture
+
+The paste-link form saves through `/api/share` using the current Google session. It needs no Shortcut or capture token. Legacy Shortcut credentials remain bound to the owner who created them; they do not switch owners when someone signs into another account. Create a separate credential only if that person deliberately uses the legacy Shortcut. The PWA share receiver and iOS extension use the same session-authenticated endpoint as paste capture.
