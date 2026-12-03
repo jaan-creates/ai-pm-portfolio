@@ -55,7 +55,7 @@ final class ShareViewController: UIViewController {
                 return
             }
             let base = Bundle.main.object(forInfoDictionaryKey: "AppAPIURL") as? String ?? ""
-            guard let endpoint = URL(string: base)?.appending(path: "api/items") else { throw ShareError.configuration }
+            guard let endpoint = URL(string: base)?.appending(path: "api/share") else { throw ShareError.configuration }
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
             request.setValue("Bearer \(tokens.accessToken)", forHTTPHeaderField: "Authorization")
