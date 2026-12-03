@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const userNote = typeof payload?.text === "string" && payload.text !== sharedUrl ? payload.text.slice(0, 2000) : null;
   const { data, error } = await admin.client.rpc("capture_url_or_text", {
-    p_owner_id: auth.user.id, p_capture_id: crypto.randomUUID(), p_device_id: null,
+    p_owner_id: auth.user.id, p_capture_id: crypto.randomUUID(), p_device_id: crypto.randomUUID(),
     p_shortcut_version: "pwa-share-v1", p_input_type: "url", p_shared_url: sharedUrl,
     p_canonical_url: canonicalUrl, p_shared_text: null, p_user_note: userNote,
     p_content_type: inferContentType(canonicalUrl),
