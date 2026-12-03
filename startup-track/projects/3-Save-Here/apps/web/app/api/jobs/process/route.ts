@@ -79,9 +79,14 @@ export async function POST(request: Request) {
         }).eq("id", job.item_id).eq("owner_id", job.owner_id);
       }
 
+      // Re-read the enrichment result before generating a title.
+      const { data: enrichedItem } = await admin.client.from("items")
+        .select("title,title_source,user_note,ai_metadata")
+        .eq("id", job.item_id).eq("owner_id", job.owner_id).maybeSingle();
+
       // AI titles are opt-in and use an atomic server-side INR reservation.
       const apiKey = process.env.OPENAI_API_KEY;
-      if (enriched && process.env.FEATURE_OPENAI_ENRICHMENT === "true" && apiKey && item?.title_source !== "user") {
+      if (enriched && process.env.FEATURE_OPENAI_ENRICHMENT === "true" && apiKey && enrichedItem?.title_source !== "user") {
         const month = new Date();
         month.setUTCDate(1);
         month.setUTCHours(0, 0, 0, 0);
@@ -95,9 +100,9 @@ export async function POST(request: Request) {
         });
         if (reserved === true && !reserveError) {
           try {
-            const metadata = item.ai_metadata && typeof item.ai_metadata === "object" ? item.ai_metadata as Record<string, unknown> : {};
+            const metadata = enrichedItem?.ai_metadata && typeof enrichedItem.ai_metadata === "object" ? enrichedItem.ai_metadata as Record<string, unknown> : {};
             const generated = await generateAiTitle(
-              [item.title, metadata.preview_description, item.user_note].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n"),
+              [enrichedItem?.title, metadata.preview_description, enrichedItem?.user_note].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n"),
               apiKey,
             );
             const { error: settleError } = await admin.client.rpc("settle_ai_title_budget", {
