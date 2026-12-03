@@ -1,4 +1,4 @@
-name: Save Here CI
+name: Save Here quality
 
 on:
   pull_request:
@@ -10,6 +10,7 @@ on:
     paths:
       - "startup-track/projects/3-Save-Here/**"
       - ".github/workflows/save-here-ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: startup-track/projects/3-Save-Here
@@ -32,8 +33,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: startup-track/projects/3-Save-Here/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm security:public
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start Supabase (Postgres 17 from config.toml)
+        run: supabase start
+      - name: Rebuild a clean database from migrations
+        run: supabase db reset
+      - name: Run pgTAP security and migration tests
+        run: supabase test db
+      # Use the target project's existing check script to run every evaluator.
+      - name: Run full application checks and evaluations
+        run: pnpm check
