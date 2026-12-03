@@ -2,14 +2,8 @@ name: Save Here iOS build
 
 on:
   pull_request:
-    paths:
-      - "startup-track/projects/3-Save-Here/apps/ios/**"
-      - ".github/workflows/save-here-ios.yml"
   push:
     branches: [main]
-    paths:
-      - "startup-track/projects/3-Save-Here/apps/ios/**"
-      - ".github/workflows/save-here-ios.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ios-build:
+  scope:
+    name: Detect iOS changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      quality: ${{ steps.scope.outputs.quality }}
+      ios: ${{ steps.scope.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Test release scope decisions
+        run: node --test .github/scripts/save-here-scope.test.mjs
+      - id: scope
+        name: Detect affected release checks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node .github/scripts/save-here-scope.mjs
+  compile-ios:
+    needs: scope
+    if: needs.scope.outputs.ios == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 20
     defaults:
@@ -35,3 +55,21 @@ jobs:
           xcodebuild -project SaveRecall.xcodeproj -target SaveRecall \
             -configuration Release -sdk iphonesimulator \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+  ios-build:
+    needs: [scope, compile-ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify native release gate
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          REQUIRED: ${{ needs.scope.outputs.ios }}
+          BUILD_RESULT: ${{ needs.compile-ios.result }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$REQUIRED" in
+            true) test "$BUILD_RESULT" = success ;;
+            false) test "$BUILD_RESULT" = skipped ;;
+            *) exit 1 ;;
+          esac

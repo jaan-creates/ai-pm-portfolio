@@ -2,14 +2,8 @@ name: Save Here quality
 
 on:
   pull_request:
-    paths:
-      - "startup-track/projects/3-Save-Here/**"
-      - ".github/workflows/save-here-*.yml"
   push:
     branches: [main]
-    paths:
-      - "startup-track/projects/3-Save-Here/**"
-      - ".github/workflows/save-here-*.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,37 +14,84 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Detect Save Here changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      quality: ${{ steps.scope.outputs.quality }}
+      ios: ${{ steps.scope.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - name: Test release scope decisions
+        run: node --test .github/scripts/save-here-scope.test.mjs
+      - id: scope
+        name: Detect affected release checks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node .github/scripts/save-here-scope.mjs
   quality:
+    needs: scope
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
       run:
         working-directory: startup-track/projects/3-Save-Here
     steps:
+      - name: Verify release scope detection
+        working-directory: .
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          REQUIRED: ${{ needs.scope.outputs.quality }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$REQUIRED" in true|false) ;; *) exit 1 ;; esac
+      - name: Report unaffected project gate
+        working-directory: .
+        if: needs.scope.outputs.quality == 'false'
+        run: echo "No Save Here changes. Required quality gate passed."
       - uses: actions/checkout@v4
+        if: needs.scope.outputs.quality == 'true'
       - uses: pnpm/action-setup@v4
+        if: needs.scope.outputs.quality == 'true'
         with:
           version: 11.19.0
       - uses: actions/setup-node@v4
+        if: needs.scope.outputs.quality == 'true'
         with:
           node-version: 24.19.0
           cache: pnpm
           cache-dependency-path: startup-track/projects/3-Save-Here/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        if: needs.scope.outputs.quality == 'true'
       - uses: supabase/setup-cli@v1
+        if: needs.scope.outputs.quality == 'true'
         with:
           version: 3.5.0
       - name: Remove a stale local Supabase stack if one exists
+        if: needs.scope.outputs.quality == 'true'
         run: supabase stop --no-backup || true
       - name: Start local Supabase stack (Postgres 17)
+        if: needs.scope.outputs.quality == 'true'
         run: supabase start
       - name: Rebuild clean database from migrations
+        if: needs.scope.outputs.quality == 'true'
         run: supabase db reset
       - name: Run database security and migration tests
+        if: needs.scope.outputs.quality == 'true'
         run: supabase test db
-      # Keep the target package's full check suite and evaluator list intact.
       - name: Run all project checks and evaluations
+        if: needs.scope.outputs.quality == 'true'
         run: pnpm check
       - name: Stop local Supabase stack
-        if: always()
+        if: always() && needs.scope.outputs.quality == 'true'
         run: supabase stop --no-backup
