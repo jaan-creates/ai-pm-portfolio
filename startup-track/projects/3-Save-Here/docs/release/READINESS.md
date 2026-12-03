@@ -1,12 +1,14 @@
 # Save Here release readiness
 
-**Decision: NO-GO for production app promotion.** The database is rolled out; the application remains a draft PR and tested preview. Device/signing, final UI confirmation, required checks, scheduled activation and the optional live AI pilot remain gated.
+**Decision: NO-GO for production app promotion.** The database is rolled out; the application remains a draft PR and tested preview. Device/signing, live direct-access privacy tests, repository rule activation and scheduled production-worker verification remain gated. The user verified the title/category fixes and explicitly chose AI disabled for the initial pilot.
 
 ## Code and automated evidence
 
 - Target: `startup-track/projects/3-Save-Here`; [draft PR #106](https://github.com/jaan-creates/ai-pm-portfolio/pull/106).
-- [Full quality run 47101640397](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47101640397) passed at `dc214ec`: clean Postgres 17 reset, **64 pgTAP assertions**, **72 unit tests**, card evaluation **26/26**, all existing auth/recall/evidence/enrichment/search/export/restore evaluations, lint/typecheck and production build.
-- [Native build 47098466892](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47098466892) compiled the corrected host app and embedded extension without signing. Swift source has not changed since that successful build. A pinned macOS 15 Intel workflow is now used after later macOS-latest jobs remained queued.
+- [Full quality run 47111893034](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47111893034) passed at `ac3e416`: clean Postgres 17 reset, **64 pgTAP assertions**, **72 unit tests**, card evaluation **26/26**, all existing auth/recall/evidence/enrichment/search/export/restore evaluations, lint/typecheck and production build.
+- [Native build 47111893118](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47111893118) passed at the same commit on pinned macOS 15 Intel: host app and embedded extension compiled without signing. This does not produce a signed installable release.
+- Both root workflows report their required result on every PR. Nine scope regression tests passed. A real unrelated-path [probe PR #107](https://github.com/jaan-creates/ai-pm-portfolio/pull/107) passed [quality](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47112074147) and [ios-build](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47112073947) while skipping the expensive app/database/native work; the probe was closed unmerged. Missing scope data fails closed.
+- Main remains unprotected and has no rulesets. The importable [main gate ruleset](../../../../../.github/rulesets/save-here-main.json) and [activation instructions](RELEASE_GATES.md) are prepared; committing the JSON does not activate it. The connected GitHub App cannot administer rules.
 - CI retains Node 24.19, pnpm 11.19 and Supabase CLI 3.5.0. Use the [current PR checks](https://github.com/jaan-creates/ai-pm-portfolio/pull/106/checks) for any promotion; an earlier green commit alone does not authorize a later code change.
 
 ## Database and recovery — 2026-12-03
@@ -32,7 +34,7 @@
 - Titles now render on cards and support direct inline editing; detail editing remains available. Delayed enrichment/AI results are guarded against replacing user-edited titles.
 - Each item has an owner-scoped “Keep for” category override. Automatic purpose uses title/context/topics before source format: the reported “Stay in Munnar” reel is Places rather than To watch.
 - Context-backed travel/recipe/shopping/learning tags are available even before re-enrichment. Tags are not invented when the source offers no useful context. Tag/category labels participate in owner-local search alongside server matches.
-- User-confirmed title persistence in the detail view exposed the missing card title; the display/edit/category follow-up is deployed and awaiting the final UI check.
+- The user confirmed the follow-up preview: titles display on cards, inline Edit → Save persists after refresh, and “Stay in Munnar” appears under Places with the travel tag and category override.
 - Thumbnail URLs and provenance are persisted alongside legacy metadata. The backfill also makes provider descriptions searchable. At the latest data check, **21 items had stored thumbnail URLs**; this does not prove that every remote CDN image renders.
 - Actual source and restricted Instagram device smoke checks remain required. Restricted sources retain visible link-only fallback.
 
@@ -43,7 +45,7 @@
 - The approved scheduler is **Supabase Cron**, because Vercel Hobby rejects a five-minute Vercel cron. Both Vercel cron declarations are empty.
 - Matching Vercel/Vault worker secrets and the production HTTPS endpoint are configured. The five-minute schedule remains **disabled** until the reviewed app is deployed and its authenticated production endpoint is verified. Check both cron execution and HTTP outcomes before calling scheduling complete.
 - Production and current preview AI flags are **off**. Authenticated readiness diagnostics report **openai_key_configured=false** in the preview. The attempted pilot did not call OpenAI or generate a title; the usage ledger is empty and recorded spend is **₹0**.
-- The ₹750 atomic reserve/settle/release guard, exhausted-budget fallback and 30-word cap have automated coverage. A valid server-side key and capped live test are still required to verify generated/editable titles. The user may explicitly defer AI for the initial pilot.
+- The user explicitly selected **AI disabled for the initial pilot**. The ₹750 atomic reserve/settle/release guard, exhausted-budget fallback and 30-word cap have automated coverage. Live AI generation remains unverified and is a separate enablement gate requiring a valid server-side key and capped live test.
 - The readiness query is authenticated and does not claim jobs or reveal key values.
 
 ## Preview and devices
@@ -52,16 +54,19 @@
 - The preview’s required server values are branch-scoped and sensitive. No service-role key is sent to a client.
 - Supabase allows the exact preview callback and `save-recall://auth/callback`.
 - The iOS extension now uses the implemented authenticated share route and explains expired sessions. CI compilation is unsigned and not an installable Ad Hoc release.
-- A registered iPhone, Apple Developer signing, App Group/Keychain profiles and an Ad Hoc archive/install remain unverified. Android PWA share-sheet, offline/retry, expired session and duplicate cases also need physical-device evidence.
+- The user has a test iPhone. A Mac/Xcode, active Apple Developer membership, device UDID registration, App Group/Keychain profiles and signed Ad Hoc archive/install remain unconfirmed. “Registered” means the device UDID is included in the developer account and provisioning profile. No native installation or device capture is claimed.
+- Android PWA share-sheet, offline/retry, expired session and duplicate cases also need physical-device evidence. Whether to defer native iPhone sharing and release a web/paste-only pilot is awaiting the user's explicit scope decision.
 
 ## Final promotion gates
 
-1. Confirm current-head quality/native checks and require `quality` and `ios-build` in repository protection rules.
-2. Record the final inline-title/category/tag UI check and complete real cross-user item/asset access tests.
-3. Complete Android PWA and signed private Ad Hoc iPhone workflow checks.
+1. Confirm current-head quality/native checks and activate the prepared `quality` and `ios-build` repository rules as described in RELEASE_GATES.md. Rule activation requires an administrator.
+2. Complete real-session cross-user item/asset access and attempted ownership-change tests; the inline-title/category/tag UI check has passed.
+3. Complete Android PWA and signed private Ad Hoc iPhone workflow checks, or obtain an explicit narrower pilot scope. The present evidence does not meet the full device acceptance criteria.
 4. Resolve or explicitly scope the paid-only leaked-password setting for the Google-only pilot.
-5. Complete the live AI pilot with a valid key, or explicitly keep AI disabled for the initial pilot.
+5. Keep AI disabled as requested; require capped live verification before any later enablement.
 6. Refresh the recovery point as needed, promote the reviewed app, verify the production bearer endpoint, activate Supabase Cron and observe at least one scheduled HTTP success and subsequent backlog outcomes.
 7. Record deployed app/build, migration version, security findings, worker counts, AI usage and device evidence before changing this decision to GO.
+
+Latest live recheck on 2026-12-03: all 30 jobs succeeded, no active backlog, all 11 migrations present, scheduler disabled, ₹0 AI spend/reservations and zero usage rows. Security/performance/health checks completed; the sole warning was leaked-password protection disabled. This is a point-in-time snapshot.
 
 No production app promotion, merge, signing certificate, public App Store release or paid plan upgrade has occurred.
