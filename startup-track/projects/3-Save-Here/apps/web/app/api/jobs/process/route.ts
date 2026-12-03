@@ -6,6 +6,41 @@ import { enrichCapturedItem } from "@/lib/link-enrichment";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+function titleWithinLimit(value: string) {
+  return value.trim().replace(/^["'“”]+|["'“”]+$/g, "").split(/\\s+/).filter(Boolean).slice(0, 30).join(" ");
+}
+
+async function generateAiTitle(context: string, apiKey: string) {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    signal: AbortSignal.timeout(12_000),
+    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      temperature: 0.2,
+      max_tokens: 80,
+      messages: [
+        { role: "system", content: "Write one clear, specific library title in at most 30 words. Return only the title. Do not invent facts." },
+        { role: "user", content: context.slice(0, 6000) },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error("title_provider_failed");
+  const result = await response.json() as {
+    id?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  const title = titleWithinLimit(result.choices?.[0]?.message?.content ?? "");
+  if (!title) throw new Error("title_empty");
+  return {
+    title,
+    requestId: result.id ?? "",
+    promptTokens: result.usage?.prompt_tokens ?? 0,
+    completionTokens: result.usage?.completion_tokens ?? 0,
+  };
+}
+
 function matchesSecret(provided: string | null, expected?: string) {
   if (!provided || !expected) return false;
   const actual = Buffer.from(provided);
@@ -32,7 +67,7 @@ export async function POST(request: Request) {
   for (const job of jobs ?? []) {
     try {
       const { data: item, error: itemError } = await admin.client.from("items")
-        .select("id,owner_id,original_url")
+        .select("id,owner_id,original_url,title,title_source,user_note,ai_metadata")
         .eq("id", job.item_id).eq("owner_id", job.owner_id).maybeSingle();
       if (itemError) throw new Error("item_lookup_failed");
       const enriched = item?.original_url
@@ -43,6 +78,48 @@ export async function POST(request: Request) {
           processing_status: "partial", capture_quality: "link_only",
         }).eq("id", job.item_id).eq("owner_id", job.owner_id);
       }
+
+      // AI titles are opt-in and use an atomic server-side INR reservation.
+      const apiKey = process.env.OPENAI_API_KEY;
+      if (enriched && process.env.FEATURE_OPENAI_ENRICHMENT === "true" && apiKey && item?.title_source !== "user") {
+        const month = new Date();
+        month.setUTCDate(1);
+        month.setUTCHours(0, 0, 0, 0);
+        const { data: reserved, error: reserveError } = await admin.client.rpc("reserve_ai_title_budget", {
+          p_job_id: job.id,
+          p_owner_id: job.owner_id,
+          p_item_id: job.item_id,
+          p_month_start: month.toISOString().slice(0, 10),
+          p_budget_inr: 750,
+          p_reservation_inr: 1,
+        });
+        if (reserved === true && !reserveError) {
+          try {
+            const metadata = item.ai_metadata && typeof item.ai_metadata === "object" ? item.ai_metadata as Record<string, unknown> : {};
+            const generated = await generateAiTitle(
+              [item.title, metadata.preview_description, item.user_note].filter((value) => typeof value === "string" && value.trim()).join("\\n\\n"),
+              apiKey,
+            );
+            const { error: settleError } = await admin.client.rpc("settle_ai_title_budget", {
+              p_job_id: job.id,
+              p_prompt_tokens: generated.promptTokens,
+              p_completion_tokens: generated.completionTokens,
+              p_provider_request_id: generated.requestId,
+            });
+            if (settleError) throw new Error("title_budget_settle_failed");
+            const { error: titleError } = await admin.client.from("items").update({
+              title: generated.title, title_source: "ai",
+            }).eq("id", job.item_id).eq("owner_id", job.owner_id);
+            if (titleError) console.error("ai_title_update_failed", { code: titleError.code });
+          } catch {
+            await admin.client.rpc("release_ai_title_budget", { p_job_id: job.id });
+            // Source metadata remains a usable title if AI fails.
+          }
+        } else if (reserveError) {
+          console.error("ai_title_budget_reserve_failed", { code: reserveError.code });
+        }
+      }
+
       await admin.client.from("jobs").update({
         status: "succeeded", finished_at: new Date().toISOString(), locked_at: null,
         last_error_code: enriched ? null : "metadata_unavailable",
