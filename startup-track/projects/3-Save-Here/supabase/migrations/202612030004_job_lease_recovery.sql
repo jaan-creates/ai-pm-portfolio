@@ -7,6 +7,14 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- A crashed worker may have died between reserve and settle/release.
+  perform public.release_ai_title_budget(j.id)
+  from public.jobs j
+  join public.ai_title_usage u on u.job_id = j.id
+  where j.job_type = 'extract' and j.status = 'running'
+    and j.locked_at < now() - interval '15 minutes'
+    and u.status = 'reserved';
+
   -- Requeue abandoned work after a 15-minute lease, unless retries are spent.
   update public.jobs j
   set status = 'failed', finished_at = now(), locked_at = null,

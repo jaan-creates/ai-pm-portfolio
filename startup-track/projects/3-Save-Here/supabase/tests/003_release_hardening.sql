@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 select ok(
   pg_get_expr(polqual, polrelid) like '%SELECT auth.uid()%'
@@ -13,6 +13,7 @@ select ok((select pg_get_expr(polqual, polrelid) from pg_policy where polname = 
 select has_function('public', 'claim_enrichment_jobs', 'claim function is available after hardening');
 select ok(pg_get_functiondef('public.claim_enrichment_jobs(integer)'::regprocedure) like '%15 minutes%', 'expired worker leases are recovered');
 select ok(pg_get_functiondef('public.claim_enrichment_jobs(integer)'::regprocedure) like '%worker_lease_expired%', 'expired jobs have visible retry or terminal failure state');
+select ok(pg_get_functiondef('public.claim_enrichment_jobs(integer)'::regprocedure) like '%release_ai_title_budget%', 'expired worker leases release abandoned AI reservations');
 
 select * from finish();
 rollback;
