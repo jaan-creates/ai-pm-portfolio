@@ -25,16 +25,16 @@ const base = {
   saved_at: savedAt,
 };
 
-function request(path: string, body?: unknown, bearer = token) {
+function request(path: string, body?: unknown, bearer = token, scheme = "Bearer") {
   return new Request(`http://localhost/${path}`, {
     method: body === undefined ? "GET" : "POST",
-    headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+    headers: bearer ? { Authorization: `${scheme} ${bearer}` } : {},
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
 
 const routes = {
-  search: (bearer?: string) => search(request("v1/search", { query: "lighting   office" }, bearer === undefined ? `bearer ${token}` : bearer)),
+  search: (bearer?: string) => search(request("v1/search", { query: "lighting   office" }, bearer, "bearer")),
   export: (bearer?: string) => exportLibrary(request("v1/export", undefined, bearer)),
   restore: (bearer?: string) => validateImport(request("v1/import/validate", {
     format: "save-here-export", version: 1, items: [base], assets: [],
