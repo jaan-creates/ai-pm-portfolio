@@ -114,7 +114,8 @@ export async function POST(request: Request) {
             if (settleError || settled !== true) throw new Error("title_budget_settle_failed");
             const { error: titleError } = await admin.client.from("items").update({
               title: generated.title, title_source: "ai",
-            }).eq("id", job.item_id).eq("owner_id", job.owner_id);
+            }).eq("id", job.item_id).eq("owner_id", job.owner_id)
+              .eq("title_source", enrichedItem?.title_source ?? "source");
             if (titleError) console.error("ai_title_update_failed", { code: titleError.code });
           } catch {
             await admin.client.rpc("release_ai_title_budget", { p_job_id: job.id });
