@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { configureSupabaseBrowserClient, createSupabaseBrowserClient } from "@/lib/supabase-browser";
@@ -7,11 +8,12 @@ import { configureSupabaseBrowserClient, createSupabaseBrowserClient } from "@/l
 function ShareReceiver() {
   const params = useSearchParams();
   const [message, setMessage] = useState("Checking your Save Here sign-in…");
+  const url = params.get("url") || "";
+  const text = params.get("text") || "";
+
   useEffect(() => {
     let active = true;
-    const url = params.get("url") || "";
-    const text = params.get("text") || "";
-    if (!url) { setMessage("No link came through. Return to the source app and share it again."); return; }
+    if (!url) return;
     async function save() {
       let client = createSupabaseBrowserClient();
       if (!client) {
@@ -35,8 +37,10 @@ function ShareReceiver() {
     }
     void save().catch(() => { if (active) setMessage("Save Here could not save this link. Check your connection and share it again."); });
     return () => { active = false; };
-  }, [params]);
-  return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span>Save Here</span></div><h1>Save shared link</h1><p className="auth-lede" role="status">{message}</p><a className="capture-button" href="/">Open Save Here</a></section></main>;
+  }, [url, text]);
+
+  const status = url ? message : "No link came through. Return to the source app and share it again.";
+  return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span>Save Here</span></div><h1>Save shared link</h1><p className="auth-lede" role="status">{status}</p><Link className="capture-button" href="/">Open Save Here</Link></section></main>;
 }
 export default function SharePage() {
   return <Suspense fallback={<main className="auth-screen"><section className="auth-card"><p>Preparing shared link…</p></section></main>}><ShareReceiver /></Suspense>;
