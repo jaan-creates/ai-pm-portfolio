@@ -64,6 +64,7 @@ describe("POST /api/jobs/process", () => {
 
   it("leaves a visible terminal failure after retries are exhausted", async () => {
     job = { ...job, attempt_count: 3, max_attempts: 3 };
+    rpc.mockResolvedValue({ data: [job], error: null });
     enrichCapturedItem.mockRejectedValue(new Error("provider_unavailable"));
     const response = await POST(request());
     expect(response.status).toBe(200);
