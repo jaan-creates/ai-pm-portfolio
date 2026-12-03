@@ -6,6 +6,19 @@ import { enrichCapturedItem } from "@/lib/link-enrichment";
 
 export const runtime = "nodejs";
 
+function isTransientDatabaseError(error: { code?: string } | null) {
+  const code = error?.code ?? "";
+  return /^(08|53|55|57|58)/.test(code) || /^PGRST00[0-3]$/.test(code);
+}
+
+function temporarilyUnavailable(stage: string, code?: string) {
+  console.error("capture_temporarily_unavailable", { stage, code });
+  return NextResponse.json(
+    { error: "capture_temporarily_unavailable" },
+    { status: 503, headers: { "Retry-After": "5" } },
+  );
+}
+
 export async function POST(request: Request) {
   const token = readBearerToken(request.headers.get("authorization"));
   if (!token) {
@@ -27,12 +40,18 @@ export async function POST(request: Request) {
   }
 
   const digest = tokenDigest(token, admin.env.CAPTURE_TOKEN_PEPPER);
-  const { data: deviceToken, error: tokenError } = await admin.client
-    .from("device_tokens")
-    .select("id, owner_id, device_id, expires_at")
-    .eq("token_hash", digest)
-    .is("revoked_at", null)
-    .maybeSingle();
+  let deviceToken;
+  let tokenError;
+  try {
+    ({ data: deviceToken, error: tokenError } = await admin.client
+      .from("device_tokens")
+      .select("id, owner_id, device_id, expires_at")
+      .eq("token_hash", digest)
+      .is("revoked_at", null)
+      .maybeSingle());
+  } catch {
+    return temporarilyUnavailable("token_lookup");
+  }
 
   const tokenAccess = assessCaptureTokenAccess({
     lookupFailed: tokenError !== null,
@@ -55,7 +74,9 @@ export async function POST(request: Request) {
   }
 
   const canonicalUrl = parsed.data.shared_url ? normalizeUrl(parsed.data.shared_url) : null;
-  const { data, error } = await admin.client.rpc("capture_url_or_text", {
+  let captureResult;
+  try {
+    captureResult = await admin.client.rpc("capture_url_or_text", {
     p_owner_id: deviceToken.owner_id,
     p_capture_id: parsed.data.capture_id,
     p_device_id: parsed.data.device.id,
@@ -66,17 +87,27 @@ export async function POST(request: Request) {
     p_shared_text: parsed.data.shared_text ?? null,
     p_user_note: parsed.data.user_note ?? null,
     p_content_type: inferContentType(canonicalUrl),
-  });
+    });
+  } catch {
+    return temporarilyUnavailable("capture_rpc");
+  }
+
+  const { data, error } = captureResult;
 
   if (error) {
+    if (isTransientDatabaseError(error)) return temporarilyUnavailable("capture_rpc", error.code);
     console.error("capture_rpc_failed", { code: error.code });
     return NextResponse.json({ error: "capture_failed" }, { status: 500 });
   }
 
-  await admin.client
-    .from("device_tokens")
-    .update({ last_used_at: new Date().toISOString() })
-    .eq("id", deviceToken.id);
+  try {
+    await admin.client
+      .from("device_tokens")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", deviceToken.id);
+  } catch {
+    // The capture is durable; token usage tracking is best-effort.
+  }
 
   if (data?.item_id && canonicalUrl) {
     after(async () => {

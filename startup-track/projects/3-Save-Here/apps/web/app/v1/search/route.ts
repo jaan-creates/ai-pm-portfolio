@@ -10,7 +10,7 @@ type SearchRow = {
 };
 
 function normalize(value: unknown) {
-  return String(value ?? "").replaceAll("\\n", " ").replace(/\\s+/g, " ").trim().toLowerCase();
+  return String(value ?? "").replaceAll("\n", " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 function searchableText(row: SearchRow) {
@@ -25,7 +25,7 @@ function searchableText(row: SearchRow) {
 }
 
 export async function POST(request: Request) {
-  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "Server configuration unavailable" }, { status: 503 });
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     .eq("owner_id", authData.user.id).is("deleted_at", null).order("saved_at", { ascending: false }).limit(1000);
   if (error) return NextResponse.json({ error: "Search temporarily unavailable" }, { status: 503 });
 
-  const terms = query.split(/\\s+/).filter(Boolean).slice(0, 8);
+  const terms = query.split(/\s+/).filter(Boolean).slice(0, 8);
   const results = ((data ?? []) as SearchRow[]).map((row) => {
     const fields = searchableText(row);
     let score = 0; const matchedIn = new Set<string>();

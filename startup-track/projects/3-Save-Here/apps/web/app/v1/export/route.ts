@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase-admin";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "Server configuration unavailable" }, { status: 503 });
