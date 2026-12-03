@@ -73,7 +73,7 @@ describe("POST /api/share", () => {
     expect(await response.json()).toMatchObject({ saved: true, item_id: "saved-item" });
     expect(rpc).toHaveBeenCalledWith("capture_url_or_text", expect.objectContaining({
       p_owner_id: "verified-user",
-      p_canonical_url: "https://www.youtube.com/watch?v=abc",
+      p_canonical_url: "https://youtu.be/abc",
       p_shared_url: "https://youtu.be/abc",
     }));
     expect(mocks.after).toHaveBeenCalledOnce();
