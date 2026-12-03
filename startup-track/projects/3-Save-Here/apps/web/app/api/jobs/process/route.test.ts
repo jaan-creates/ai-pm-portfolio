@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
 const { createAdminClient, enrichCapturedItem, rpc } = vi.hoisted(() => ({
@@ -70,4 +70,14 @@ describe("POST /api/jobs/process", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ claimed: 1, succeeded: 0, retried: 0 });
   });
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("reports AI readiness to authenticated operators without claiming jobs or exposing secrets", async () => {
+  vi.stubEnv("FEATURE_OPENAI_ENRICHMENT", "false");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  const response = await POST(new Request("http://localhost/api/jobs/process?diagnostics=1", { headers: { authorization: "Bearer cron-test-secret" } }));
+  expect(await response.json()).toEqual({ ai_titles_enabled: false, openai_key_configured: false, monthly_cap_inr: 750 });
+  expect(rpc).not.toHaveBeenCalled();
 });
