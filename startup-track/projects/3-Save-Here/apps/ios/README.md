@@ -1,6 +1,6 @@
 # iPhone Share extension
 
-The Next.js PWA remains the main library. This iOS app is a small sign-in host required to install and run the Share extension; it stores the Supabase session in a shared Keychain access group. The extension accepts web URLs and submits them to the same authenticated `/api/items` endpoint as the PWA.
+The Next.js PWA remains the main library. This iOS app is a small sign-in host required to install and run the Share extension; it stores the Supabase session in a shared Keychain access group. The extension accepts web URLs and submits them to the same authenticated `/api/share` endpoint as the PWA.
 
 ## Build setup
 
@@ -11,3 +11,11 @@ The Next.js PWA remains the main library. This iOS app is a small sign-in host r
 5. Build and install the host app on an iPhone, sign in with an invited Google account, then enable Save & Recall in the iOS Share sheet.
 
 If a shared session expires, the extension refreshes it through Supabase Auth. If the user has signed out or never signed in, it asks them to open the host app first. Link saves remain deduplicated by the existing capture function.
+
+## Private Ad Hoc release
+
+The root `save-here-ios.yml` workflow validates plist files and builds both targets for the simulator with signing disabled. It does not create an installable iPhone release.
+
+For the private pilot, use Apple Developer membership, register the test iPhone UDID, create the containing-app and extension identifiers with their shared entitlements, and create Ad Hoc provisioning profiles. Archive the Release host app in Xcode, choose Ad Hoc distribution, and export an IPA for those registered devices. Record app/build version and device smoke results. Do not publish signing certificates, profiles or private keys in this repository.
+
+Supabase now allows the declared `save-recall://auth/callback` URI. Enter only public app/Supabase client settings in the target configurations. The user remains signed into their own Google account; an existing Shortcut is not needed for extension capture.
