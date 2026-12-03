@@ -14,6 +14,7 @@ const item = {
 };
 const job = { id: "job-1", item_id: item.id, owner_id: item.owner_id, attempt_count: 1, max_attempts: 3 };
 const updates: Array<Record<string, unknown>> = [];
+const updateFilters = vi.fn();
 
 vi.mock("@/lib/supabase-admin", () => ({ createAdminClient }));
 vi.mock("@/lib/link-enrichment", () => ({ enrichCapturedItem }));
@@ -24,6 +25,7 @@ beforeEach(() => {
   vi.stubEnv("FEATURE_OPENAI_ENRICHMENT", "true");
   vi.stubEnv("OPENAI_API_KEY", "synthetic-openai-key");
   updates.length = 0;
+  updateFilters.mockReturnThis();
   enrichCapturedItem.mockResolvedValue(true);
   rpc.mockImplementation(async (name: string) => {
     if (name === "claim_enrichment_jobs") return { data: [job], error: null };
@@ -41,7 +43,7 @@ beforeEach(() => {
     ...itemQuery,
     update: vi.fn((value: Record<string, unknown>) => {
       updates.push(value);
-      return { eq: vi.fn().mockResolvedValue({ error: null }) };
+      return { eq: updateFilters, error: null };
     }),
   };
   const jobTable = { update: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) }) };
@@ -77,6 +79,8 @@ describe("worker AI title budget", () => {
     }));
     const titleUpdate = updates.find((value) => value.title_source === "ai");
     expect(String(titleUpdate?.title).split(/\s+/)).toHaveLength(30);
+    expect(updateFilters).toHaveBeenCalledWith("title_source", "source");
+    expect(rpc).not.toHaveBeenCalledWith("release_ai_title_budget", expect.anything());
   });
 
   it("keeps the source title and skips OpenAI when budget is exhausted", async () => {
