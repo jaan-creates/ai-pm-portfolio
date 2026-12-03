@@ -242,6 +242,8 @@ export function PersonalLibrary() {
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [uploading, setUploading] = useState(false);
   const [rerunningItemId, setRerunningItemId] = useState<string | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleEditMessage, setTitleEditMessage] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
@@ -425,7 +427,32 @@ export function PersonalLibrary() {
     }
   }
 
-    async function copySource(url: string) {
+    async function saveTitle(item: Item, title: string) {
+    if (!supabase) return;
+    setSavingTitle(true);
+    setTitleEditMessage(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const accessToken = data.session?.access_token;
+      if (!accessToken) throw new Error("Your session expired. Please sign in again.");
+      const response = await fetch(`/v1/items/${item.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      const payload = await response.json().catch(() => null) as { item?: Item; error?: string } | null;
+      if (!response.ok || !payload?.item) throw new Error(payload?.error ?? "Could not update the title");
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, ...payload.item } : entry));
+      setSelectedItem((current) => current?.id === item.id ? { ...current, ...payload.item } : current);
+      setTitleEditMessage("Title saved.");
+    } catch (titleError) {
+      setTitleEditMessage(titleError instanceof Error ? titleError.message : "Could not update the title");
+    } finally {
+      setSavingTitle(false);
+    }
+  }
+
+  async function copySource(url: string) {
     await navigator.clipboard.writeText(url);
     setSourceMessage("Copied");
     window.setTimeout(() => setSourceMessage(null), 1600);
@@ -582,6 +609,17 @@ export function PersonalLibrary() {
               return <>
                 <PreviewVisual key={`detail-${selectedItem.id}-${detailCandidates.join("|")}`} candidates={detailCandidates} itemTitle={detailTitle} />
                 <h2>{detailTitle}</h2>
+                <form className="detail-section" onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  const title = String(new FormData(form).get("title") ?? "").trim();
+                  if (title) void saveTitle(selectedItem, title);
+                }}>
+                  <label className="detail-label" htmlFor="saved-title">Edit title</label>
+                  <input id="saved-title" name="title" defaultValue={selectedItem.title ?? detailTitle} maxLength={240} required />
+                  <button className="capture-button" type="submit" disabled={savingTitle}>{savingTitle ? "Saving…" : "Save title"}</button>
+                  {titleEditMessage && <p role="status">{titleEditMessage}</p>}
+                </form>
                 <p className="detail-source">{selectedItem.source_domain || displayLabel(selectedItem.content_type)} · {selectedItem.status === "pending" ? "Saved" : displayLabel(selectedItem.status)}</p>
                 {detailUrl && <div className="detail-source-actions">
                   <button type="button" onClick={() => void copySource(detailUrl)}>Copy link</button>
