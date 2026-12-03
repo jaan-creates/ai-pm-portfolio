@@ -16,8 +16,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const body = await request.json().catch(() => null) as { status?: string; title?: unknown } | null;
   const status = body?.status;
-  const hasTitle = typeof body?.title === "string";
-  const title = hasTitle ? body.title!.trim() : "";
+  const rawTitle = body && typeof body.title === "string" ? body.title : undefined;
+  const hasTitle = rawTitle !== undefined;
+  const title = rawTitle?.trim() ?? "";
   if (status === undefined && !hasTitle) return NextResponse.json({ error: "No supported changes supplied" }, { status: 400 });
   if (status !== undefined && status !== "deleted" && !ALLOWED_STATUSES.has(status)) return NextResponse.json({ error: "Unsupported status" }, { status: 400 });
   if (hasTitle && (!title || title.length > 240)) return NextResponse.json({ error: "Title must be between 1 and 240 characters" }, { status: 400 });
