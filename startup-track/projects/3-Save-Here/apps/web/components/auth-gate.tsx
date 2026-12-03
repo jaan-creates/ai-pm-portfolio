@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LockKeyhole, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { configureSupabaseBrowserClient, createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { PersonalLibrary } from "@/components/personal-library";
 import type { Session } from "@supabase/supabase-js";
