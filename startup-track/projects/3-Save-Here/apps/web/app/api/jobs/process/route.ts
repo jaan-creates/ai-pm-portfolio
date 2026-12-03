@@ -56,6 +56,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
+  if (new URL(request.url).searchParams.get("diagnostics") === "1") {
+    return NextResponse.json({ ai_titles_enabled: process.env.FEATURE_OPENAI_ENRICHMENT === "true", openai_key_configured: Boolean(process.env.OPENAI_API_KEY), monthly_cap_inr: 750 }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const { data: jobs, error } = await admin.client.rpc("claim_enrichment_jobs", { p_limit: 2 });
   if (error) {
     console.error("enrichment_job_claim_failed", { code: error.code });
@@ -117,7 +121,8 @@ export async function POST(request: Request) {
             }).eq("id", job.item_id).eq("owner_id", job.owner_id)
               .eq("title_source", enrichedItem?.title_source ?? "source");
             if (titleError) console.error("ai_title_update_failed", { code: titleError.code });
-          } catch {
+          } catch (failure) {
+            console.error("ai_title_generation_failed", { job_id: job.id, error: failure instanceof Error ? failure.message : "unknown_error" });
             await admin.client.rpc("release_ai_title_budget", { p_job_id: job.id });
             // Source metadata remains a usable title if AI fails.
           }
