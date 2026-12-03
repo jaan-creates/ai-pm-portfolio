@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: save-here-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
@@ -36,6 +40,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
+      - name: Remove a stale local Supabase stack if one exists
+        run: supabase stop --no-backup || true
       - name: Start local Supabase stack (Postgres 17)
         run: supabase start
       - name: Rebuild clean database from migrations
@@ -45,3 +51,6 @@ jobs:
       # Keep the target package's full check suite and evaluator list intact.
       - name: Run all project checks and evaluations
         run: pnpm check
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
