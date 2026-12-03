@@ -39,4 +39,14 @@
 
 ## Outstanding live-test inputs
 
-Three QA addresses are needed to run live invite isolation: two invited Gmail addresses and one non-invited address. Do not send passwords or sign-in codes.
+The two invited QA Gmail addresses and one non-invited address were supplied privately on 2026-12-03. Private invite SQL is prepared; it has not been applied because production migration rollout and backup restore verification remain pending. Do not commit these addresses or send passwords/sign-in codes.
+
+## Execution update — 2026-12-03
+
+- Production CLI migration list and remote dry-run passed. The six pending versions are 202610110002, 202610110003, 202612030001–004; none of the three production-applied versions would replay. The approved scheduler adds a seventh pending version, 20261203104735, which must pass CI and a fresh dry-run before apply. The complete history will contain ten versions after this addition.
+- No physical backups/PITR are available. Schema, data (including auth, items, jobs and storage metadata), and role dumps were exported into private ignored local files and SHA256 checksums recorded. Restore rehearsal is in progress; these exports are not yet a verified recovery point. Storage file bytes require separate recovery if changed; this rollout does not modify stored files.
+- Vercel CLI login was renewed and verified as jaan-creates. Production CRON_SECRET was securely generated and configured; FEATURE_OPENAI_ENRICHMENT=false is explicit. No deployment has picked up these new variables yet.
+- Vercel is on Hobby and rejects five-minute cron expressions. The user approved Supabase Cron instead. Vercel cron declarations are empty; migration 20261203104735 adds pg_cron/pg_net and a private scheduler function reading only named Vault secrets. Its five-minute schedule starts disabled until the deployed endpoint and matching secret are verified. CI tests cover the permission boundary and disabled startup.
+- Existing primary identity has both email and Google identities; the existing second account has Google. No provider settings or auth identities were modified. A read-only RLS check using the existing second account's subject returned zero other-user items/assets. This is a database role simulation, not a real Google login or the required two-user workflow smoke test.
+- Current worker backlog remains 25 queued, oldest created 2026-09-02; item results remain 19 partial/metadata and six failed/link-only. No jobs have been processed during this preparation.
+- The app-root configuration change passed full quality run 47088592205 at e84a4217. The scheduler migration/tests are awaiting a new complete CI result.
