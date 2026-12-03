@@ -13,8 +13,8 @@ const TAG_RULES: Array<[string, RegExp]> = [
   ["recipe", /\b(recipe|cook|cooking|ingredients|meal|oats|sandwich|dessert)\b/i],
   ["fitness", /\b(fitness|workout|gym|exercise|training|squat|press|yoga)\b/i],
   ["shopping", /\b(buy|shop|price|deal|product|review)\b/i],
-  ["travel", /\b(travel|trip|hotel|flight|visit|tour)\b/i],
-  ["learning", /\b(learn|guide|tutorial|course|how[- ]to|explained)\b/i],
+  ["travel", /\b(travel|trip|hotel|flight|visit|tour(?:ism)?|stays|staycation|places?|locations?|restaurant|cafe|beach|destination|itinerary)\b/i],
+  ["learning", /\b(learn|guide|tutorial|course|how[- ]to|explained|skills?|coding|engineer(?:s|ing)?)\b/i],
   ["news", /\b(news|report|analysis|politics|history)\b/i],
 ];
 
@@ -258,7 +258,7 @@ export async function enrichCapturedItem(
 
   const imageSource = pageMetadata?.imageUrl ? "public_page" : oembedMetadata?.imageUrl ? "youtube_oembed" : "youtube_thumbnail";
   const currentMetadata = item.ai_metadata && typeof item.ai_metadata === "object" ? item.ai_metadata : {};
-  const suggestedTags = deriveSuggestedTags(sourceUrl, metadata.title, metadata.description);
+  const suggestedTags = deriveSuggestedTags(sourceUrl, [metadata.title, item.title].filter(Boolean).join(" "), [metadata.description, item.user_note].filter(Boolean).join(" "));
   const nextMetadata = {
     ...currentMetadata,
     ...(metadata.description ? { preview_description: metadata.description } : {}),
