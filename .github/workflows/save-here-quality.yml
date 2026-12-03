@@ -6,7 +6,7 @@ on:
       - "startup-track/projects/3-Save-Here/**"
       - ".github/workflows/save-here-quality.yml"
   push:
-    branches: [main, "codex/**"]
+    branches: [main]
     paths:
       - "startup-track/projects/3-Save-Here/**"
       - ".github/workflows/save-here-quality.yml"
