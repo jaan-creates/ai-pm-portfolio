@@ -76,4 +76,18 @@ The repository-root workflow now performs a clean Supabase reset and database te
 
 Before release, test Android PWA sharing and the private iOS Share Extension on physical devices. Include signed-out, expired-session, repeated-link, offline/retry, and two-account privacy cases. The iOS extension requires a signed containing app, App Group/Keychain configuration, a registered device, and an Ad Hoc provisioning profile.
 
-The enrichment worker must authenticate the Vercel cron bearer secret, recover abandoned jobs after 15 minutes, and leave a visible partial or failed result when retries are exhausted. Record counts and oldest job age after rollout.
+The enrichment worker must authenticate the Supabase Cron worker bearer secret, recover abandoned jobs after 15 minutes, and leave a visible partial or failed result when retries are exhausted. Record counts and oldest job age after rollout.
+
+## Invited-account paste and sign-in regression
+
+Use separate browser profiles. Preview testers need the expiring shareable preview link; a Vercel account is not required. Production app sign-in and preview deployment access are separate checks.
+
+1. Sign in with each invited Google account. Paste a different public HTTPS link and optional context into Save Here's Save link form.
+2. Confirm the saved item appears without a reload, edit its title, and search for that edited title.
+3. Confirm the other account cannot find or open the first account's item or request its private assets. Test the same source URL in both accounts; each account must have its own item.
+4. Repeat a save in one account and confirm it is recognized as already saved.
+5. Sign in with an uninvited account. Confirm the app explains invite-only access on the callback screen instead of silently returning to the sign-in button.
+6. Test expired-session and network failure; the form must preserve the entered link and explain retry/sign-in.
+7. Repeat on Android PWA share target. On iPhone, use the signed private Ad Hoc app and extension; a legacy Shortcut token belongs to its original owner.
+
+The root macOS workflow compiles the native host and embedded extension without signing. This proves compilation only. Ad Hoc installation, Keychain/App Group sharing, Google callback and actual Share-sheet behavior remain physical-device gates.
