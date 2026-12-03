@@ -32,3 +32,15 @@ A failure is not complete when the code is patched. It is complete when the beha
 - a deterministic evaluator case,
 - a manual smoke step,
 - or an explicit accepted limitation in an ADR.
+
+## Share, account isolation, and background processing
+
+| Area | Automated suite | Manual verification | Release gate |
+| --- | --- | --- | --- |
+| Android PWA share | Share route/auth tests and manifest build | Install PWA; share URL, text+URL, duplicate, offline, expired session | Clear saved/failed status and no silent loss |
+| iPhone Share Extension | Capture route tests | Ad Hoc install on registered iPhone; share URL from Safari, Instagram, YouTube, and X | Saved result; retry after network/session recovery |
+| Invite privacy | pgTAP owner RLS and invite tests | Two invited Google accounts and one uninvited account; list, search, edit, direct item and asset URLs | No cross-account reads or writes |
+| Worker | Worker route auth/retry tests; lease SQL tests | Verify five-minute cron, then inspect queued/running/succeeded/partial/failed totals and oldest age | No job remains running beyond the 15-minute lease |
+| Title budget | SQL reserve/settle/release/cap tests | Enable AI only for a capped pilot; edit generated title; trigger provider/budget failure | Under 30 words, editable, fallback retained, spend ≤ ₹750/month |
+
+Do not record live emails, access tokens, original private URLs, or user media in test fixtures.

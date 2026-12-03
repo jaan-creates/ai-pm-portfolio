@@ -69,3 +69,11 @@ Classify each failure before fixing it:
 - **Experience:** the result is technically correct but hard to recognise or act on.
 
 Every resolved failure should become either a regression fixture, a unit test, a manual smoke step, or a Jira issue with a clear owner and acceptance criteria.
+
+## Release workflow and mobile share
+
+The repository-root workflow now performs a clean Supabase reset and database tests on PostgreSQL 17 before the project's complete `pnpm check` suite. A successful earlier run is not evidence for later commits; use the check attached to the current PR head.
+
+Before release, test Android PWA sharing and the private iOS Share Extension on physical devices. Include signed-out, expired-session, repeated-link, offline/retry, and two-account privacy cases. The iOS extension requires a signed containing app, App Group/Keychain configuration, a registered device, and an Ad Hoc provisioning profile.
+
+The enrichment worker must authenticate the Vercel cron bearer secret, recover abandoned jobs after 15 minutes, and leave a visible partial or failed result when retries are exhausted. Record counts and oldest job age after rollout.
