@@ -23,7 +23,7 @@
 - The iOS host/Share Extension source is present. No signed archive/device install has been tested: Xcode/macOS, Apple Developer signing, registered iPhone, and a private Ad Hoc profile are required.
 - No real Android or iPhone share, signed-out, expired-session, retry, duplicate, or network-failure evidence is recorded yet.
 - Vercel production environment and cron bearer secret have not been configured or verified. The production backlog was previously 25 queued jobs (6 failed/link-only, 19 partial/metadata); current counts and oldest age must be queried after worker deployment.
-- AI titles remain disabled until worker-side AI integration, title editability, reserve/settle/release tests, and the ₹750 monthly cap are verified.
+- An optional worker-side AI title path and owner-scoped title editor are implemented behind FEATURE_OPENAI_ENRICHMENT=false by default. CI and live pilot evidence must pass before enabling it; the database ledger caps monthly reservations at ₹750.
 
 ## Required before release
 

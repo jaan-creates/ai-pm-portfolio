@@ -74,3 +74,9 @@ Allowed roles are `screenshot`, `original`, `pdf`, and `video`. Images and scree
 ## iPhone Shortcut wording
 
 Keep the optional note prompt user-facing as **Context (optional)**. The request body must continue sending its value under the API key `user_note`; that key is an implementation detail and should not appear in the Shortcut prompt. No capture token or endpoint change is needed.
+
+## Link enrichment worker and AI titles
+
+The Vercel deployment should run `/api/jobs/process` every five minutes. Set `CRON_SECRET` in Vercel; scheduled requests must include the matching bearer token. Each run claims up to two queued/retry jobs, and abandoned running jobs are recoverable after a 15-minute lease. Retry exhaustion leaves the item visibly partial/link-only and the job failed.
+
+AI titles are off unless `FEATURE_OPENAI_ENRICHMENT=true` and the server-only `OPENAI_API_KEY` are configured. The worker reserves ₹1 from the database ledger before each provider call, with a hard maximum monthly budget of ₹750. Provider failures release the reservation. Leave AI off until current CI, title editing, and a capped live pilot are verified.
