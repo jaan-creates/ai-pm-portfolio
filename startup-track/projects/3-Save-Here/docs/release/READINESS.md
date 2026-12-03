@@ -1,10 +1,10 @@
 # Save Here release readiness
 
-**Decision: NO-GO for production app promotion.** The database is rolled out; the application remains a draft PR and tested preview. Device/signing, live direct-access privacy tests, repository rule activation and scheduled production-worker verification remain gated. The user verified the title/category fixes and explicitly chose AI disabled for the initial pilot.
+**Status: production code deployed; public activation BLOCKED.** The owner authorized production promotion on 2026-12-03. PR #106 is merged and production builds are green. Vercel's account gate still intercepts the production URLs, and changing that setting requires explicit approval after automatic approval review rejected the change. Supabase Cron remains paused. See [deployment evidence](DEPLOYMENT-2026-12-03.md).
 
 ## Code and automated evidence
 
-- Target: `startup-track/projects/3-Save-Here`; [draft PR #106](https://github.com/jaan-creates/ai-pm-portfolio/pull/106).
+- Target: `startup-track/projects/3-Save-Here`; [merged PR #106](https://github.com/jaan-creates/ai-pm-portfolio/pull/106).
 - [Full quality run 47111893034](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47111893034) passed at `ac3e416`: clean Postgres 17 reset, **64 pgTAP assertions**, **72 unit tests**, card evaluation **26/26**, all existing auth/recall/evidence/enrichment/search/export/restore evaluations, lint/typecheck and production build.
 - [Native build 47111893118](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47111893118) passed at the same commit on pinned macOS 15 Intel: host app and embedded extension compiled without signing. This does not produce a signed installable release.
 - Both root workflows report their required result on every PR. Nine scope regression tests passed. A real unrelated-path [probe PR #107](https://github.com/jaan-creates/ai-pm-portfolio/pull/107) passed [quality](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47112074147) and [ios-build](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47112073947) while skipping the expensive app/database/native work; the probe was closed unmerged. Missing scope data fails closed.
@@ -43,7 +43,7 @@
 - Live preview worker returned **401** without its secret and **200** with the matching secret.
 - The original **25** jobs finished. After processing new QA captures, **30 jobs were succeeded, none queued/running/retry**; items were **24 metadata/partial and 6 link-only/partial**. A succeeded extraction job means the attempt reached a visible outcome, not that full content was extracted. Oldest active-job age was not applicable.
 - The approved scheduler is **Supabase Cron**, because Vercel Hobby rejects a five-minute Vercel cron. Both Vercel cron declarations are empty.
-- Matching Vercel/Vault worker secrets and the production HTTPS endpoint are configured. The five-minute schedule remains **disabled** until the reviewed app is deployed and its authenticated production endpoint is verified. Check both cron execution and HTTP outcomes before calling scheduling complete.
+- Matching Vercel/Vault worker secrets and the production HTTPS endpoint are configured. The five-minute schedule remains **disabled** because the production Vercel account gate intercepts the scheduler. Check both cron execution and HTTP outcomes before calling scheduling complete.
 - Production and current preview AI flags are **off**. Authenticated readiness diagnostics report **openai_key_configured=false** in the preview. The attempted pilot did not call OpenAI or generate a title; the usage ledger is empty and recorded spend is **₹0**.
 - The user explicitly selected **AI disabled for the initial pilot**. The ₹750 atomic reserve/settle/release guard, exhausted-budget fallback and 30-word cap have automated coverage. Live AI generation remains unverified and is a separate enablement gate requiring a valid server-side key and capped live test.
 - The readiness query is authenticated and does not claim jobs or reveal key values.
@@ -57,16 +57,16 @@
 - The user has a test iPhone. A Mac/Xcode, active Apple Developer membership, device UDID registration, App Group/Keychain profiles and signed Ad Hoc archive/install remain unconfirmed. “Registered” means the device UDID is included in the developer account and provisioning profile. No native installation or device capture is claimed.
 - Android PWA share-sheet, offline/retry, expired session and duplicate cases also need physical-device evidence. Whether to defer native iPhone sharing and release a web/paste-only pilot is awaiting the user's explicit scope decision.
 
-## Final promotion gates
+## Remaining activation and validation gates
 
 1. Confirm current-head quality/native checks and activate the prepared `quality` and `ios-build` repository rules as described in RELEASE_GATES.md. Rule activation requires an administrator.
 2. Complete real-session cross-user item/asset access and attempted ownership-change tests; the inline-title/category/tag UI check has passed.
 3. Complete Android PWA and signed private Ad Hoc iPhone workflow checks, or obtain an explicit narrower pilot scope. The present evidence does not meet the full device acceptance criteria.
 4. Resolve or explicitly scope the paid-only leaked-password setting for the Google-only pilot.
 5. Keep AI disabled as requested; require capped live verification before any later enablement.
-6. Refresh the recovery point as needed, promote the reviewed app, verify the production bearer endpoint, activate Supabase Cron and observe at least one scheduled HTTP success and subsequent backlog outcomes.
+6. Recovery exports were refreshed and the reviewed app is deployed. Obtain approval for the production access-setting change, verify the public bearer endpoint, then activate Supabase Cron and observe a scheduled HTTP success and backlog outcomes.
 7. Record deployed app/build, migration version, security findings, worker counts, AI usage and device evidence before changing this decision to GO.
 
 Latest live recheck on 2026-12-03: all 30 jobs succeeded, no active backlog, all 11 migrations present, scheduler disabled, ₹0 AI spend/reservations and zero usage rows. Security/performance/health checks completed; the sole warning was leaked-password protection disabled. This is a point-in-time snapshot.
 
-No production app promotion, merge, signing certificate, public App Store release or paid plan upgrade has occurred.
+PR #106 was merged and the production app deployed at `283f04c`. Public activation is blocked as described above. No signed native distribution, public App Store release or paid upgrade has occurred.

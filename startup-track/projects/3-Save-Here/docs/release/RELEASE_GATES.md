@@ -7,7 +7,7 @@ The JSON at `.github/rulesets/save-here-main.json` is a prepared configuration, 
 1. Finish the remaining release gates in READINESS.md and verify the current PR head is green. Do not merge or deploy solely to activate CI.
 2. Download the reviewed JSON from this branch. In repository Settings → Rulesets, import it and confirm main, Active, both exact check names, GitHub Actions as source, and the up-to-date requirement before saving. GitHub documents [JSON import and permissions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
 3. Read back the ruleset and PR checks; record the rule ID, current head SHA and both successful results in the release record before merging. The connected GitHub App has no administration-write capability, so this step must be performed by a repository administrator.
-4. Bootstrap timing matters: these root workflows first arrive on main with this release. Activate immediately before the approved merge, after all other release conditions are met. Existing unrelated PRs based on older main may temporarily wait for these check names; after the release merge, update those branches to main and rerun. Do not leave the rule active indefinitely while the release remains held, and do not bypass failing results.
+4. The owner-authorized pilot release has now merged after both checks were manually verified with an expected-head SHA. Activate the rule before future changes merge. Existing unrelated PRs based on older main may wait for the new check names; update those branches to current main and rerun.
 
 ## Verified workflow behavior
 
