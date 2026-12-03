@@ -4,10 +4,13 @@ on:
   pull_request:
     paths:
       - "startup-track/projects/3-Save-Here/**"
+      - ".github/workflows/save-here-quality.yml"
   push:
-    branches: [main]
+    branches: [main, "codex/**"]
     paths:
       - "startup-track/projects/3-Save-Here/**"
+      - ".github/workflows/save-here-quality.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +18,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: startup-track/projects/3-Save-Here
@@ -30,4 +33,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: startup-track/projects/3-Save-Here/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start local Supabase stack (Postgres 17)
+        run: supabase start
+      - name: Rebuild clean database from migrations
+        run: supabase db reset
+      - name: Run database security and migration tests
+        run: supabase test db
+      # Keep the target package's full check suite and evaluator list intact.
+      - name: Run all project checks and evaluations
+        run: pnpm check
