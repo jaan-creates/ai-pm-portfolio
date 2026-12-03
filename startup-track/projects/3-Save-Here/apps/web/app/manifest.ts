@@ -1,6 +1,14 @@
 import type { MetadataRoute } from "next";
 
-export default function manifest(): MetadataRoute.Manifest {
+type ShareTargetManifest = MetadataRoute.Manifest & {
+  share_target: {
+    action: string;
+    method: "GET";
+    params: { title: string; text: string; url: string };
+  };
+};
+
+export default function manifest(): ShareTargetManifest {
   return {
     name: "Save & Recall",
     short_name: "Recall",
