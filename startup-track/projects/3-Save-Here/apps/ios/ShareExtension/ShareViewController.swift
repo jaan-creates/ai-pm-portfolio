@@ -55,18 +55,24 @@ final class ShareViewController: UIViewController {
                 return
             }
             let base = Bundle.main.object(forInfoDictionaryKey: "AppAPIURL") as? String ?? ""
-            guard let endpoint = URL(string: base)?.appending(path: "api/share") else { throw ShareError.configuration }
+            guard let endpoint = URL(string: base)?.appending(path: "api/share"), endpoint.scheme == "https" else { throw ShareError.configuration }
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
             request.setValue("Bearer \(tokens.accessToken)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: ["url": url])
             let (_, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw ShareError.save }
+            guard let http = response as? HTTPURLResponse else { throw ShareError.save }
+            if http.statusCode == 401 { throw ShareError.authentication }
+            guard (200..<300).contains(http.statusCode) else { throw ShareError.save }
             await MainActor.run {
                 self.message.text = "Saved to your library."
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { self.extensionContext?.completeRequest(returningItems: nil) }
             }
+        } catch ShareError.authentication, ShareError.refresh {
+            await MainActor.run { self.message.text = "Your sign-in expired. Open Save Here and sign in again, then share this link."; self.retryButton.isHidden = true }
+        } catch ShareError.configuration {
+            await MainActor.run { self.message.text = "Save Here is not ready on this device. Open the app and check its setup."; self.retryButton.isHidden = true }
         } catch {
             await MainActor.run { self.message.text = "Could not save. Check your connection and try again."; self.retryButton.isHidden = false }
         }
@@ -80,7 +86,7 @@ final class ShareViewController: UIViewController {
     }
 }
 
-private enum ShareError: Error { case configuration, save, refresh }
+private enum ShareError: Error { case configuration, save, refresh, authentication }
 
 private enum ShareAuth {
     static func currentTokens() async throws -> AuthTokens? {
