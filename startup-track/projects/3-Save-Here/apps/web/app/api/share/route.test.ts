@@ -73,6 +73,7 @@ describe("POST /api/share", () => {
     expect(await response.json()).toMatchObject({ saved: true, item_id: "saved-item" });
     expect(rpc).toHaveBeenCalledWith("capture_url_or_text", expect.objectContaining({
       p_owner_id: "verified-user",
+      p_device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i),
       p_canonical_url: "https://youtu.be/abc",
       p_shared_url: "https://youtu.be/abc",
     }));
