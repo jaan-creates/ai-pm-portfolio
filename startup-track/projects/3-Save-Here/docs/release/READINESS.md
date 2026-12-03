@@ -7,7 +7,7 @@
 - Target: `startup-track/projects/3-Save-Here` in `jaan-creates/ai-pm-portfolio`.
 - Draft PR: [#106 — Save Here release stabilization](https://github.com/jaan-creates/ai-pm-portfolio/pull/106).
 - Root workflow uses Node 24.19, pnpm 11.19, Supabase CLI 3.5.0, Postgres 17, `supabase db reset`, `supabase test db`, and the target repo's unchanged full `pnpm check`.
-- Current reviewed commit `962921d` passed [GitHub Actions run 47083036354](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47083036354): clean migration reset; 46 pgTAP assertions across three SQL files; application lint, typecheck, and 41 unit tests; full auth, recall, evidence, card, enrichment, search, export, and restore evaluators; and production Next.js build. Evaluator scores: auth 10/10, recall 3/3, evidence 6/6, cards 23/23, enrichment 13/13, search 5/5, export 4/4, restore 5/5.
+- Current reviewed commit `16c69b0` passed [GitHub Actions run 47084998070](https://github.com/jaan-creates/ai-pm-portfolio/actions/runs/47084998070): clean migration reset; 46 pgTAP assertions across three SQL files; application lint, typecheck, and 53 unit tests across the domain/web packages, including five PWA share-route tests; full auth, recall, evidence, card, enrichment, search, export, and restore evaluators; and production Next.js build. Evaluator scores: auth 10/10, recall 3/3, evidence 6/6, cards 23/23, enrichment 13/13, search 5/5, export 4/4, restore 5/5.
 - Earlier local-only `pnpm check` passed 32 tests and recall 3/3 on Node 24.22.3 / pnpm 11.25.0. The target repository's full pinned CI run above is the release evidence.
 
 ## Database and security
