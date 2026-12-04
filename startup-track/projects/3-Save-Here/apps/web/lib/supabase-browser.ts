@@ -11,5 +11,6 @@ export function configureSupabaseBrowserClient(url: string, anonKey: string) {
 
 export function createSupabaseBrowserClient() {
   if (typeof window === "undefined") return null;
+  if (client) return client;
   return configureSupabaseBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "");
 }

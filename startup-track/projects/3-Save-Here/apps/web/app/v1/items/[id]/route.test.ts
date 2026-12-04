@@ -77,3 +77,12 @@ describe("owner-scoped category editing", () => {
     expect(eq).toHaveBeenCalledWith("owner_id", "owner-1");
   });
 });
+
+it("enforces the 29-word boundary on saved titles", async () => {
+  expect((await PATCH(request({ title: Array(29).fill("a").join(" ") }), params)).status).toBe(200);
+  update.mockClear();
+  const response = await PATCH(request({ title: Array(30).fill("a").join(" ") }), params);
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toContain("under 30");
+  expect(update).not.toHaveBeenCalled();
+});

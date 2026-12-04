@@ -11,6 +11,7 @@ describe("deterministic link enrichment", () => {
       title: "Recipe video",
       description: "A quick dinner",
       imageUrl: "https://example.com/thumb.jpg",
+      descriptionSource: "public_preview", descriptionTruncated: false,
     });
   });
 

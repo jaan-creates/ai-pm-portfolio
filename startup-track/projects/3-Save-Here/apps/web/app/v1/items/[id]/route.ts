@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase-admin";
+import { normalizeTitle, titleValidation } from "@/lib/item-text";
 
 const ALLOWED_INTENTS = new Set(["read", "watch", "buy", "make", "cook", "learn", "reference", "visit", "try", "unknown"]);
 const ALLOWED_STATUSES = new Set(["pending", "completed", "reference"]);
@@ -22,10 +23,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (hasIntent && (typeof intent !== "string" || !ALLOWED_INTENTS.has(intent))) return NextResponse.json({ error: "Unsupported category" }, { status: 400 });
   const rawTitle = body && typeof body.title === "string" ? body.title : undefined;
   const hasTitle = rawTitle !== undefined;
-  const title = rawTitle?.trim() ?? "";
+  const title = normalizeTitle(rawTitle ?? "");
   if (status === undefined && !hasTitle && !hasIntent) return NextResponse.json({ error: "No supported changes supplied" }, { status: 400 });
   if (status !== undefined && status !== "deleted" && !ALLOWED_STATUSES.has(status)) return NextResponse.json({ error: "Unsupported status" }, { status: 400 });
-  if (hasTitle && (!title || title.length > 240)) return NextResponse.json({ error: "Title must be between 1 and 240 characters" }, { status: 400 });
+  if (hasTitle && titleValidation(title)) return NextResponse.json({ error: titleValidation(title) }, { status: 400 });
 
   const update: Record<string, unknown> = {};
   if (hasIntent) update.intent = intent;
