@@ -58,3 +58,4 @@ enum AuthTokenStore {
 }
 
 enum TokenStoreError: Error { case keychain }
+
