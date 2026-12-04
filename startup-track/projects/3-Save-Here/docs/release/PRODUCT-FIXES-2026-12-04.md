@@ -69,7 +69,7 @@ Refresh outcomes identify received and changed fields; local tag changes do not 
 - Lucas PDF recovered its title, PDF classification and a 7,790-character excerpt from ten of 491 pages. This is an excerpt, not a claim to have extracted the entire book.
 - The compiled Next production endpoint returned 200/updated for all three sources using two disposable local Auth sessions. Stored descriptions entered database search; manual titles were unchanged. Other-account refresh returned 404, other-account direct reads returned zero rows, and an expired token returned 401.
 - [Sanitized endpoint results](evidence/refresh-integration.json) contain field/count/status evidence without account details or credentials.
-- [iPhone-sized WebKit caption screenshot](evidence/clean-caption-iphone-webkit.png) uses synthetic UI data and demonstrates description cleanup. It is browser emulation, not physical iPhone evidence.
+- The iPhone-sized WebKit caption screenshot is retained as `test-results/clean-caption-iphone-webkit.png` in the browser-test artifact. It uses synthetic UI data and demonstrates description cleanup. It is browser emulation, not physical iPhone evidence. Repository policy prohibits committed PNG files, so screenshots remain in CI artifacts.
 
 Reproduce with a running disposable local Supabase stack and a current production build:
 
