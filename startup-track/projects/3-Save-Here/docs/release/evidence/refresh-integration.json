@@ -1,0 +1,72 @@
+{
+  "checked_at": "2026-12-04T07:35:28.543Z",
+  "build": "compiled-next-production",
+  "sources": [
+    {
+      "name": "instagram-large-page",
+      "endpoint_status": 200,
+      "duration_ms": 5702,
+      "outcome": "updated",
+      "received_fields": [
+        "title",
+        "description",
+        "thumbnail"
+      ],
+      "changed_fields": [
+        "description",
+        "thumbnail"
+      ],
+      "description_characters": 237,
+      "description_source": "public_preview",
+      "manual_title_preserved": true,
+      "search_document_updated": true,
+      "cross_user_refresh": 404,
+      "expired_session": 401,
+      "cross_user_read_rows": 0
+    },
+    {
+      "name": "instagram-caption",
+      "endpoint_status": 200,
+      "duration_ms": 1702,
+      "outcome": "updated",
+      "received_fields": [
+        "title",
+        "description",
+        "thumbnail"
+      ],
+      "changed_fields": [
+        "description",
+        "thumbnail"
+      ],
+      "description_characters": 89,
+      "description_source": "public_preview",
+      "manual_title_preserved": true,
+      "search_document_updated": true,
+      "cross_user_refresh": 404,
+      "expired_session": 401,
+      "cross_user_read_rows": 0
+    },
+    {
+      "name": "lucas-pdf",
+      "endpoint_status": 200,
+      "duration_ms": 9350,
+      "outcome": "updated",
+      "received_fields": [
+        "title",
+        "description",
+        "content_type"
+      ],
+      "changed_fields": [
+        "description",
+        "content_type"
+      ],
+      "description_characters": 7790,
+      "description_source": "pdf_excerpt",
+      "manual_title_preserved": true,
+      "search_document_updated": true,
+      "cross_user_refresh": 404,
+      "expired_session": 401,
+      "cross_user_read_rows": 0
+    }
+  ]
+}
