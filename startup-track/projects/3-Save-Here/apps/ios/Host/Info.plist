@@ -21,3 +21,4 @@
 	<key>KeychainAccessGroup</key><string>$(AppIdentifierPrefix)com.saverecall.shared</string>
 </dict>
 </plist>
+
