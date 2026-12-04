@@ -15,7 +15,7 @@ export function extractedText(value: string) {
 
 export function parsePageMetadata(html: string) {
   const meta = new Map<string, string>();
-  const structured: string[] = [];
+  const structured: Array<{ text: string; rank: number }> = [];
   let title = "";
   let inTitle = false;
   let script: string | null = null;
@@ -54,10 +54,10 @@ export function parsePageMetadata(html: string) {
     }
     for (const key of ["articleBody", "caption", ...(isLinkedData ? ["description"] : [])]) {
       const text = object[key];
-      if (typeof text === "string" && text.trim()) structured.push(extractedText(text));
+      if (typeof text === "string" && text.trim()) structured.push({ text: extractedText(text), rank: key === "description" ? 1 : 2 });
     }
     const edges = (object.edge_media_to_caption as { edges?: Array<{ node?: { text?: unknown } }> } | undefined)?.edges;
-    for (const edge of edges ?? []) if (typeof edge.node?.text === "string") structured.push(extractedText(edge.node.text));
+    for (const edge of edges ?? []) if (typeof edge.node?.text === "string") structured.push({ text: extractedText(edge.node.text), rank: 3 });
     for (const child of Object.values(object)) visit(child, isLinkedData, depth + 1);
   }
   for (const entry of scripts) {
@@ -65,12 +65,12 @@ export function parsePageMetadata(html: string) {
     try { visit(JSON.parse(entry.text), entry.type.toLowerCase() === "application/ld+json"); } catch { /* Broken structured data does not discard public metadata. */ }
   }
   const preview = meta.get("og:description") || meta.get("twitter:description") || meta.get("description") || "";
-  const full = structured.sort((a, b) => b.length - a.length)[0] || "";
-  const description = full.length >= preview.length ? full || preview : preview;
+  const full = structured.sort((a, b) => b.rank - a.rank || b.text.length - a.text.length)[0]?.text || "";
+  const description = full || preview;
   return {
     title: extractedText(meta.get("og:title") || meta.get("twitter:title") || title) || null,
     description: description ? description.slice(0, MAX_DESCRIPTION_CHARACTERS) : null,
-    descriptionSource: description ? (full && full.length >= preview.length ? "structured" : "public_preview") as "structured" | "public_preview" : null,
+    descriptionSource: description ? (full ? "structured" : "public_preview") as "structured" | "public_preview" : null,
     descriptionTruncated: description.length > MAX_DESCRIPTION_CHARACTERS,
     image: meta.get("og:image") || meta.get("twitter:image") || meta.get("twitter:image:src") || embeddedImage,
   };

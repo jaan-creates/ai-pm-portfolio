@@ -5,7 +5,7 @@ const row = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", owner_id: "aaaaaaaa-aa
 const config = { supabaseUrl: "https://fixture.supabase.co", serviceKey: "synthetic-server-key", appUrl: "https://app.example.invalid", workerSecret: "synthetic-worker-secret" };
 test("maintenance defaults to a read-only dry run", async () => {
   const calls = [];
-  const result = await refreshLegacyMetadata(config, async (url, options) => { calls.push({ url, options }); return Response.json([row]); });
+  const result = await refreshLegacyMetadata(config, async (url, options) => { calls.push({ url, options }); assert.match(new URL(url).searchParams.get("or"), /deterministic-link-v3/); return Response.json([row]); });
   assert.equal(result.dry_run, true); assert.equal(calls.length, 1); assert.equal(calls[0].options.method, undefined);
 });
 test("maintenance refuses enabled AI or HTML access gates before writing", async () => {

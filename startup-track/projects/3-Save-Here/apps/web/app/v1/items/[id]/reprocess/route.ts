@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase-admin";
 import { refreshCapturedItem } from "@/lib/link-enrichment";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];

@@ -35,7 +35,7 @@ async function openLibrary(page: Page, count = 2) {
       if (state.expired) return route.fulfill({ status: 401, json: { error: "Your session expired. Please sign in again." } });
       const outcome = state.retry || "updated";
       if (outcome === "updated") state.items[0] = { ...state.items[0], title: "Updated travel guide", ai_metadata: { preview_description: "A hotel stay in Munnar", description_source: "structured" } };
-      const message = outcome === "updated" ? "Details refreshed." : outcome === "unchanged" ? "Details checked. No additional public information was found." : outcome === "unavailable" ? "This source restricts public access. Open the original or add evidence." : "The source took too long. Try again shortly.";
+      const message = outcome === "updated" ? "Details refreshed." : outcome === "unchanged" ? "Details checked. No additional public details were found." : outcome === "unavailable" ? "Refresh completed, but details couldn’t be retrieved. Your saved link is unchanged. The source restricts public access." : "The source took too long. Try again shortly.";
       return route.fulfill({ status: outcome === "temporary_failure" ? 503 : 200, json: { result: outcome, message } });
     }
     if (/\/v1\/items\/[^/]+$/.test(url.pathname) && route.request().method() === "PATCH") {
@@ -128,7 +128,7 @@ for (const outcome of ["updated", "unchanged", "unavailable", "temporary_failure
     await page.locator(".personal-grid .card-title").first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Refresh details", exact: true }).click();
-    try { await expect(dialog.getByRole("button", { name: "Retrying…", exact: true })).toBeDisabled(); } finally { releaseRetry(); }
+    try { await expect(dialog.getByRole("button", { name: "Refreshing…", exact: true })).toBeDisabled(); } finally { releaseRetry(); }
     if (outcome === "updated") {
       await expect(dialog.getByRole("heading", { name: "Updated travel guide" })).toBeVisible();
       await expect(dialog.locator(".suggested-tags")).toContainText("travel");
@@ -168,11 +168,11 @@ test("card retry reports restricted sources without opening the popup", async ({
   const state = await openLibrary(page); state.items[0].processing_status = "failed"; state.retry = "unavailable";
   await page.reload();
   const grid = page.locator(".personal-grid");
-  await grid.getByRole("button", { name: "Retry", exact: true }).click();
+  await grid.getByRole("button", { name: "Refresh details", exact: true }).click();
   await expect(grid).toContainText("restricts public access");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "Add evidence", exact: true })).toBeVisible();
+  await expect(grid.getByRole("button", { name: "Refresh details", exact: true })).toBeEnabled();
+  await expect(grid.getByRole("button", { name: "Add evidence", exact: true })).toHaveCount(0);
   expect(state.requests).toBe(1);
 });
 
@@ -189,4 +189,56 @@ test("popup traps focus and Escape returns to its card", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(card).toBeFocused();
+});
+
+test("cleans legacy social descriptions without hiding the caption or its CTA", async ({ page }) => {
+  const state = await openLibrary(page, 1);
+  state.items[0] = { ...state.items[0], title: "AI Engineer in 2027", original_url: "https://www.instagram.com/reel/id/", source_domain: "www.instagram.com", thumbnail_url: null,
+    ai_metadata: { preview_description: '16K likes, 7,494 comments - khaliladib11 on October 29, 2026: "Want to be AI Engineer in 2027?\\n\\nComment project bellow and I will send you the full list".' } };
+  await page.reload();
+  const card = page.locator(".personal-grid .media-card");
+  await expect(card.locator(".metadata-summary")).toContainText("Comment project bellow");
+  await expect(card.locator(".metadata-summary")).not.toContainText("7,494");
+  await card.locator(".card-title").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".full-description")).toHaveText("Want to be AI Engineer in 2027?\n\nComment project bellow and I will send you the full list");
+  await expect(dialog.locator(".full-description")).not.toContainText("khaliladib11");
+  await dialog.locator(".full-description").scrollIntoViewIfNeeded();
+  await dialog.screenshot({ path: `test-results/clean-caption-${test.info().project.name}.png` });
+});
+
+test("detail actions copy the original URL without rendering the domain/status row", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (value: string) => { (window as Window & { copiedUrl?: string }).copiedUrl = value; } } }));
+  const state = await openLibrary(page, 1);
+  const original = "https://youtube.com/watch?v=abc&t=124&list=xyz#chapter";
+  state.items[0].original_url = original;
+  state.items[0].canonical_url = "https://youtube.com/watch?v=abc";
+  state.items[0].source_domain = "youtube.com";
+  await page.reload();
+  await page.locator(".personal-grid .card-title").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".detail-source")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Copy link", exact: true }).click();
+  await expect(dialog.getByText("Copied", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as Window & { copiedUrl?: string }).copiedUrl)).toBe(original);
+  await expect(dialog.getByRole("link", { name: "Open original source" })).toHaveAttribute("href", original);
+});
+
+test("clipboard denial shows a useful failure instead of Copied", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("Denied"); } } }));
+  await openLibrary(page, 1);
+  await page.locator(".personal-grid .card-title").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Copy link", exact: true }).click();
+  await expect(dialog.getByText("Couldn’t copy the link. Try Share or Open original.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Copied", { exact: true })).toHaveCount(0);
+});
+
+test("PDF excerpts are identified separately from complete post descriptions", async ({ page }) => {
+  const state = await openLibrary(page, 1);
+  state.items[0].ai_metadata = { preview_description: "A PDF excerpt", description_source: "pdf_excerpt", excerpt_pages: 10, description_truncated: true };
+  state.items[0].content_type = "pdf";
+  await page.reload();
+  await page.locator(".personal-grid .card-title").click();
+  await expect(page.getByRole("dialog").getByText("PDF text excerpt from the first 10 pages. Open the original for the complete document.", { exact: true })).toBeVisible();
 });

@@ -12,7 +12,7 @@ export async function refreshLegacyMetadata(config, request = fetch) {
     if (!response.ok) throw new Error(`Metadata maintenance database request failed (${response.status}).`);
     return response.status === 204 ? null : response.json();
   }
-  const query = new URLSearchParams({ select: "id,owner_id", deleted_at: "is.null", original_url: "not.is.null", or: "(enrichment_version.is.null,enrichment_version.neq.deterministic-link-v2)", order: "saved_at.asc,id.asc", limit: String(limit) });
+  const query = new URLSearchParams({ select: "id,owner_id", deleted_at: "is.null", original_url: "not.is.null", or: "(enrichment_version.is.null,enrichment_version.neq.deterministic-link-v3)", order: "saved_at.asc,id.asc", limit: String(limit) });
   if (owner) {
     if (!/^[0-9a-f-]{36}$/i.test(owner)) throw new Error("Owner must be a UUID.");
     query.set("owner_id", `eq.${owner}`);
@@ -36,7 +36,7 @@ export async function refreshLegacyMetadata(config, request = fetch) {
   if (ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Unexpected item ID.");
   const active = await db(`jobs?${new URLSearchParams({ select: "item_id", item_id: `in.(${ids.join(",")})`, status: "in.(queued,running,retry)", job_type: "eq.extract" })}`);
   const alreadyActive = new Set(active.map((row) => row.item_id));
-  const jobs = candidates.filter((row) => !alreadyActive.has(row.id)).map((row) => ({ owner_id: row.owner_id, item_id: row.id, job_type: "extract", status: "queued", payload: { maintenance: "deterministic-link-v2" } }));
+  const jobs = candidates.filter((row) => !alreadyActive.has(row.id)).map((row) => ({ owner_id: row.owner_id, item_id: row.id, job_type: "extract", status: "queued", payload: { maintenance: "deterministic-link-v3" } }));
   if (jobs.length) await db("jobs", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(jobs) });
   let calls = 0;
   let remaining = [];

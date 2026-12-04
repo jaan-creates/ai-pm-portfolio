@@ -1,4 +1,8 @@
+import { itemDescription } from "./source-description";
 type TagInput = {
+  original_url?: string | null;
+  canonical_url?: string | null;
+  source_domain?: string | null;
   title?: string | null;
   user_note?: string | null;
   topics?: string[] | null;
@@ -10,7 +14,7 @@ const rules: Array<[string, RegExp]> = [
   ["fitness", /\b(fitness|workout|gym|exercise|training|squat|yoga)\b/iu],
   ["shopping", /\b(buy|shop(?:ping)?|price|deal|product|ecommerce|store)\b/iu],
   ["travel", /\b(travel|trip|hotel|flight|visit|tour(?:ism)?|stays|staycation|places?|locations?|restaurant|cafe|beach|destination|itinerary)\b|\bstay\s+(?:in|at)\b/iu],
-  ["learning", /\b(learn|guide|tutorial|course|how[- ]to|explained|skills?|coding|engineer(?:s|ing)?)\b/iu],
+  ["learning", /\b(learn(?:ing)?|guide|tutorial|course|how[- ]to|explained|skills?|coding|engineer(?:s|ing)?)\b/iu],
   ["news", /\b(news|report|analysis|politics|history)\b/iu],
 ];
 const generic = new Set(["instagram", "youtube", "twitter", "x", "web", "article", "video", "reel", "post", "saved link", "saved item", "instagram post", "instagram reel", "x post"]);
@@ -18,7 +22,7 @@ const generic = new Set(["instagram", "youtube", "twitter", "x", "web", "article
 export function deriveItemTags(item: TagInput) {
   const suggestions = Array.isArray(item.ai_metadata?.suggested_tags) ? item.ai_metadata.suggested_tags.filter((v): v is string => typeof v === "string") : [];
   const existing = [...(item.topics ?? []), ...suggestions];
-  const description = typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "";
+  const description = itemDescription(item);
   const text = [item.title, description, item.user_note, ...existing].filter(Boolean).join(" ");
   const inferred = rules.filter(([, pattern]) => pattern.test(text)).map(([tag]) => tag);
   const result: string[] = [];

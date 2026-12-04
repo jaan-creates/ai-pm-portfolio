@@ -15,7 +15,8 @@ import { ExpandableDescription } from "@/components/expandable-description";
 import { MasonryGrid } from "@/components/masonry-grid";
 import { compactTitle } from "@/lib/item-text";
 import { deriveItemTags } from "@/lib/item-tags";
-import type { EnrichmentResult } from "@/lib/enrichment-result";
+import { enrichmentFailure, type EnrichmentResult } from "@/lib/enrichment-result";
+import { itemDescription } from "@/lib/source-description";
 import { categoryOptions, libraryGroup, matchesLibraryGroup, semanticTags, type LibraryGroup } from "@/lib/library-grouping";
 
 type AiMetadata = {
@@ -129,17 +130,10 @@ function cardTitle(item: Item, source: string, kind: string, description: string
   return "Saved item";
 }
 
-function usefulSummary(value: string) {
-  const summary = stripSocialPrefix(value);
-  if (!summary) return "";
-  const noisy = [
-    /\b(?:likes?|comments?|followers?|views?|shares?)\b/i,
-    /\b(?:posted|published)\s+on\b/i,
-    /comment project below|will send you the full list/i,
-    /\b\d[\d,.]*\s*(?:likes?|comments?|views?)\b/i,
-  ];
-  if (noisy.some((pattern) => pattern.test(summary))) return "";
-  return summary;
+function usefulSummary(item: Item) { return cleanText(itemDescription(item)); }
+
+function refreshMessage(result: EnrichmentResult) {
+  return result.reason && result.result !== "updated" && result.result !== "unchanged" ? enrichmentFailure(result.reason).message : result.message;
 }
 
 function matchExplanation(item: Item, query: string) {
@@ -147,7 +141,7 @@ function matchExplanation(item: Item, query: string) {
   if (!value) return "";
   const note = cleanText(item.user_note).toLowerCase();
   const title = cleanText(item.title).toLowerCase();
-  const description = cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "").toLowerCase();
+  const description = cleanText(itemDescription(item)).toLowerCase();
   if (note.includes(value)) return "Matched in your note";
   if (title.includes(value)) return "Matched in the title";
   if (description.includes(value)) return "Matched in extracted context";
@@ -234,7 +228,7 @@ export function PersonalLibrary() {
   const [titleEditMessage, setTitleEditMessage] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
-  const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const [sourceMessage, setSourceMessage] = useState<{ url: string; message: string } | null>(null);
   const [retryResults, setRetryResults] = useState<Record<string, EnrichmentResult>>({});
   const [evidenceAssetsState, setEvidenceAssetsState] = useState<{ itemId: string; assets: EvidenceAsset[] } | null>(null);
   const evidenceAssets = selectedItem && evidenceAssetsState?.itemId === selectedItem.id ? evidenceAssetsState.assets : [];
@@ -353,7 +347,7 @@ export function PersonalLibrary() {
         ...semanticTags(item),
         libraryGroup(item),
         ...(item.topics ?? []),
-        typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "",
+        itemDescription(item),
         ...(Array.isArray(item.ai_metadata?.suggested_tags) ? item.ai_metadata.suggested_tags : []),
       ].some((field) => String(field ?? "").toLowerCase().includes(value));
       const matchesQuery = !value || (localMatch || Boolean(serverMatchIds?.has(item.id)));
@@ -393,7 +387,7 @@ export function PersonalLibrary() {
       const { data: sessionData } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
       if (!accessToken) throw new Error("Your session expired. Please sign in again.");
-      const response = await fetch(`/v1/items/${itemId}/reprocess`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) });
+      const response = await fetch(`/v1/items/${itemId}/reprocess`, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(30_000) });
       const payload = await response.json() as EnrichmentResult & { error?: string };
       if (!payload.result) throw new Error(payload.error || "Could not retry enrichment.");
       setRetryResults((current) => ({ ...current, [itemId]: payload }));
@@ -453,14 +447,17 @@ export function PersonalLibrary() {
   }
 
   async function copySource(url: string) {
-    await navigator.clipboard.writeText(url);
-    setSourceMessage("Copied");
-    window.setTimeout(() => setSourceMessage(null), 1600);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(url);
+      setSourceMessage({ url, message: "Copied" });
+    } catch { setSourceMessage({ url, message: "Couldn’t copy the link. Try Share or Open original." }); }
   }
 
   async function shareSource(url: string, title: string) {
     if (navigator.share) {
-      await navigator.share({ title, url });
+      try { await navigator.share({ title, url }); }
+      catch (failure) { if (!(failure instanceof Error && failure.name === "AbortError")) setSourceMessage({ url, message: "Couldn’t share the link. Try Copy link or Open original." }); }
       return;
     }
     await copySource(url);
@@ -556,7 +553,7 @@ export function PersonalLibrary() {
             <div className="review-strip">
               {weeklyReview.map((item) => {
                 const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
-                const description = usefulSummary(cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : ""));
+                const description = usefulSummary(item);
                 const title = cardTitle(item, sourceLabel(item.source_domain, item.original_url ?? item.canonical_url), kind, description);
                 return <button className="review-item" type="button" key={item.id} onClick={() => setSelectedItem(item)}><span>{title}</span><small>{sourceLabel(item.source_domain, item.original_url ?? item.canonical_url)} · saved {new Date(item.saved_at).toLocaleDateString()}</small></button>;
               })}
@@ -572,8 +569,7 @@ export function PersonalLibrary() {
           const source = sourceLabel(item.source_domain, item.original_url ?? item.canonical_url);
           const kind = sourceKind(item.source_domain, item.original_url ?? item.canonical_url);
           const format = formatLabel(item);
-          const previewDescription = cleanText(typeof item.ai_metadata?.preview_description === "string" ? item.ai_metadata.preview_description : "");
-          const description = usefulSummary(previewDescription);
+          const description = usefulSummary(item);
           const title = cardTitle(item, source, kind, description);
           const addedTag = cleanText(item.user_note);
           const topics = derivedTags(item);
@@ -585,7 +581,7 @@ export function PersonalLibrary() {
           const enrichmentFailed = processingState === "failed" || processingState === "error";
           const last = retryResults[item.id] || item.ai_metadata?.last_enrichment as EnrichmentResult | undefined;
           const retrying = rerunningItemId === item.id;
-          const restricted = last?.result === "unavailable";
+          const showRefresh = enrichmentFailed || last?.result === "unavailable" || last?.result === "temporary_failure";
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
               <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
@@ -598,14 +594,14 @@ export function PersonalLibrary() {
                   </select>
                 </label>
                 {(enrichmentPending || enrichmentFailed || last || retrying) && <div className="enrichment-status" role="status" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                  <span>{retrying ? "Retrying…" : last?.message || (enrichmentPending ? "Finding details…" : "Details unavailable")}</span>
-                  {!restricted && (enrichmentFailed || last?.result === "temporary_failure") && <button type="button" onClick={() => void reprocessItem(item.id)} disabled={Boolean(rerunningItemId)}>{retrying ? "Retrying…" : "Retry"}</button>}
-                  {restricted && <><a href={url || undefined} target="_blank" rel="noreferrer">Open original</a><button type="button" onClick={() => setSelectedItem(item)}>Add evidence</button></>}
+                  <span>{retrying ? "Refreshing…" : (last ? refreshMessage(last) : "") || (enrichmentPending ? "Finding details…" : "Details unavailable")}</span>
+                  {showRefresh && <button type="button" onClick={() => void reprocessItem(item.id)} disabled={Boolean(rerunningItemId)}>{retrying ? "Refreshing…" : "Refresh details"}</button>}
+                  {showRefresh && url && <a href={url} target="_blank" rel="noreferrer">Open original</a>}
                 </div>}
                 {fact && <p className="metadata-fact">{fact}</p>}
                 {description && <p className="metadata-summary">{visibleDescription} {description.length > 180 && <button className="show-more-button" type="button" onClick={(event) => { event.stopPropagation(); setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; }); }}>{isExpanded ? "Show less" : "Show more"}</button>}</p>}
                 {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
-                {addedTag && <span className="suggested-tag added-tag" title="Your note">{addedTag}</span>}
+                {addedTag && <span className="suggested-tag added-tag" title="Your note">Your note: {addedTag}</span>}
                 {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
               </div>
             </article>
@@ -628,11 +624,10 @@ export function PersonalLibrary() {
                 {typeof selectedItem.ai_metadata?.original_title === "string" && <div className="detail-section"><span className="detail-label">Original saved title</span><p>{selectedItem.ai_metadata.original_title}</p></div>}
                 {typeof selectedItem.ai_metadata?.title_before_compaction === "string" && selectedItem.ai_metadata.title_before_compaction !== selectedItem.ai_metadata.original_title && <div className="detail-section"><span className="detail-label">Title before shortening</span><p>{selectedItem.ai_metadata.title_before_compaction}</p></div>}
                 {typeof selectedItem.ai_metadata?.source_title === "string" && selectedItem.ai_metadata.source_title !== selectedItem.title && <div className="detail-section"><span className="detail-label">Source title</span><p>{selectedItem.ai_metadata.source_title}</p></div>}
-                <p className="detail-source">{selectedItem.source_domain || displayLabel(selectedItem.content_type)} · {selectedItem.status === "pending" ? "Saved" : displayLabel(selectedItem.status)}</p>
                 {detailUrl && <div className="detail-source-actions">
                   <button type="button" onClick={() => void copySource(detailUrl)}>Copy link</button>
                   <button type="button" onClick={() => void shareSource(detailUrl, detailTitle)}>Share</button>
-                  {sourceMessage && <span role="status">{sourceMessage}</span>}
+                  {sourceMessage?.url === detailUrl && <span role="status">{sourceMessage.message}</span>}
                 </div>}
               </>;
             })()}
@@ -648,8 +643,8 @@ export function PersonalLibrary() {
               </label>
               {uploadMessage && <p className="evidence-message" role="status">{uploadMessage}</p>}
             </div>
-            {typeof selectedItem.ai_metadata?.preview_description === "string" && <ExpandableDescription key={selectedItem.id} text={decodeHtmlEntities(selectedItem.ai_metadata.preview_description).replaceAll("\\n", "\n")} source={selectedItem.ai_metadata.description_source} truncated={selectedItem.ai_metadata.description_truncated} />}
-            <div className="detail-section"><button className="secondary-button" type="button" disabled={Boolean(rerunningItemId)} onClick={() => void reprocessItem(selectedItem.id)}>{rerunningItemId === selectedItem.id ? "Retrying…" : "Refresh details"}</button>{(retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment) && <p role="status">{(retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment as EnrichmentResult).message}</p>}<div className="suggested-tags" aria-label="Suggested tags">{deriveItemTags(selectedItem).map((tag) => <span className="suggested-tag" key={tag}>{tag}</span>)}</div></div>
+            {typeof selectedItem.ai_metadata?.preview_description === "string" && <ExpandableDescription key={selectedItem.id} text={itemDescription(selectedItem)} source={selectedItem.ai_metadata.description_source} truncated={selectedItem.ai_metadata.description_truncated} excerptPages={selectedItem.ai_metadata.excerpt_pages} />}
+            <div className="detail-section"><button className="secondary-button" type="button" disabled={Boolean(rerunningItemId)} onClick={() => void reprocessItem(selectedItem.id)}>{rerunningItemId === selectedItem.id ? "Refreshing…" : "Refresh details"}</button>{(retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment) && <p role="status">{refreshMessage((retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment) as EnrichmentResult)}</p>}<div className="suggested-tags" aria-label="Suggested tags">{deriveItemTags(selectedItem).map((tag) => <span className="suggested-tag" key={tag}>{tag}</span>)}</div></div>
             {selectedItem.intent !== "unknown" && <div className="detail-section detail-facts"><span>Intent: {displayLabel(selectedItem.intent)}</span></div>}
             {(() => { const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url; return detailUrl ? <a className="detail-open" href={detailUrl} target="_blank" rel="noreferrer">Open original source <ExternalLink size={14} /></a> : null; })()}
         </DetailDialog>

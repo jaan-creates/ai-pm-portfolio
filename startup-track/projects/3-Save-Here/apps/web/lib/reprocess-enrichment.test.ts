@@ -72,4 +72,23 @@ describe("observable, non-destructive reprocessing", () => {
     const f = fixture({}, true);
     expect(await refreshCapturedItem(f.client, "owner", "item", "https://example.com/post")).toMatchObject({ result: "unchanged", message: expect.stringContaining("latest edits were preserved") });
   });
+  it("does not report tag derivation as successful external extraction", async () => {
+    page(200, "<html>No metadata</html>");
+    const f = fixture({ user_note: "Tech learning" });
+    expect(await refreshCapturedItem(f.client, "owner", "item", "https://example.com/post")).toMatchObject({ result: "unavailable", received_fields: [], changed_fields: [], message: expect.stringContaining("Refresh completed") });
+    expect(f.update.mock.calls[0][0].topics).toContain("learning");
+    expect(f.update.mock.calls[0][0].ai_metadata).not.toHaveProperty("metadata_fetched_at");
+  });
+  it("reports exactly the fields recovered and excludes protected user titles", async () => {
+    page(200, '<meta property="og:title" content="Provider title"><meta name="description" content="New caption">');
+    const f = fixture({ title: "My edited title", title_source: "user" });
+    const result = await refreshCapturedItem(f.client, "owner", "item", "https://example.com/post");
+    expect(result).toMatchObject({ result: "updated", received_fields: ["title", "description"], changed_fields: ["description"], message: "Description refreshed." });
+    expect(f.update.mock.calls[0][0]).not.toHaveProperty("title");
+  });
+  it("does not mistake new tags for changed details when the source data is unchanged", async () => {
+    page(200, '<meta name="description" content="Existing useful caption">');
+    const f = fixture({ title: "Existing title", user_note: "Tech learning", ai_metadata: { preview_description: "Existing useful caption" } });
+    expect(await refreshCapturedItem(f.client, "owner", "item", "https://example.com/post")).toMatchObject({ result: "unchanged", changed_fields: [] });
+  });
 });
