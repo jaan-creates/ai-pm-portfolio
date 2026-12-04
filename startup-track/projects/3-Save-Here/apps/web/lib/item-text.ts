@@ -19,11 +19,12 @@ export function titleValidation(value: string) {
   return null;
 }
 
-export function compactTitle(value: string) {
-  const text = normalizeTitle(value)
+export function compactTitle(value: string, stripSourcePrefix = true) {
+  const normalized = normalizeTitle(value);
+  const text = stripSourcePrefix ? normalized
     .replace(/^.{1,100}?\s+on\s+(?:Instagram|YouTube|Twitter|X)\s*:\s*/iu, "")
     .replace(/^["“]|["”]$/gu, "")
-    .trim();
+    .trim() : normalized;
   const words = text.split(" ").filter(Boolean).slice(0, MAX_TITLE_WORDS);
   while (words.join(" ").length > MAX_TITLE_CHARACTERS && words.length > 1) words.pop();
   return words.join(" ").slice(0, MAX_TITLE_CHARACTERS);

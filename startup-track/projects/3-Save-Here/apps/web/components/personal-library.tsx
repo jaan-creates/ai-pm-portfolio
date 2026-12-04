@@ -116,7 +116,7 @@ function formatLabel(item: Item) {
 }
 
 function cardTitle(item: Item, source: string, kind: string, description: string) {
-  if (item.title_source === "user" && cleanText(item.title)) return compactTitle(cleanText(item.title));
+  if (item.title_source === "user" && cleanText(item.title)) return compactTitle(cleanText(item.title), false);
   const metadata = item.ai_metadata ?? {};
   const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
   const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);

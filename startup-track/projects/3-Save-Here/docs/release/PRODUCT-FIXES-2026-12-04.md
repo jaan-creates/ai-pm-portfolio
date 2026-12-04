@@ -14,10 +14,11 @@ This change fixes retry feedback, popup-only title editing, saved-title limits, 
 ## Automated evidence
 
 - Local toolchain: Node 24.19.0, pnpm 11.19.0, Supabase CLI 3.5.0, PostgreSQL 17.
-- Unit suites: 99 tests (7 domain, 92 web), plus 3 maintenance-command tests.
+- Unit suites: 100 tests (7 domain, 93 web), plus 3 maintenance-command tests.
 - Database: clean reset from all 12 migrations and 72 pgTAP assertions passed.
 - Existing-row rehearsal: reset to migration 20261203111746, inserted oversized source and user titles, applied the new migration and verified shortening, original-text preservation, earlier-original preservation and unchanged user authorship.
 - All existing auth, recall, evidence, card, enrichment, search, export and restore evaluations are retained. Root quality CI additionally requires the upgrade rehearsal and browser suite.
+- All 48 browser cases passed locally, and the initial PR quality run also passed the complete matrix. The current PR head must remain green before promotion.
 - Browser suite has 48 cases across desktop Chromium, phone Chromium and iPhone-sized WebKit. It uses synthetic account/API fixtures, not live Google sessions; final pass results and CI links are recorded in the PR. Screenshots/traces are uploaded as a seven-day CI artifact.
 
 ## Commands
@@ -47,5 +48,5 @@ Required server variables: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY; 
 
 - Current-head root quality and browser CI must be green.
 - Verify the preview on a physical iPhone: title popup Save/Cancel/refresh persistence, long-description expansion, retry explanations and two saves side by side. WebKit emulation is supporting evidence, not a physical-device claim.
-- Rehearse the production migration dry-run and refresh recovery evidence before applying it. Production migration and one-time metadata refresh have not been run as part of the local tests.
+- Production dry-run proposed exactly 20261204025014_title_limits_and_original_context.sql, with no replay, roles or seeds. The maintenance dry-run selected 20 candidates and queued zero jobs. Refresh recovery evidence before applying the migration. Production migration and one-time metadata refresh remain unapplied.
 - Production protection changes require the already-pending explicit approval. Do not change those settings or native distribution as part of these product fixes.

@@ -17,6 +17,10 @@ describe("saved title limits", () => {
     expect(titleValidation("  ")).toBeTruthy();
     expect(titleValidation("a".repeat(241))).toContain("240");
   });
+  it("preserves intentionally edited provider wording", () => {
+    const title = 'My trip on Instagram: "A custom title"';
+    expect(compactTitle(title, false)).toBe(title);
+  });
   it("shortens display previews without changing stored descriptions", () => {
     const original = "A full paragraph.\n\n" + "word ".repeat(200);
     expect(descriptionPreview(original).length).toBeLessThanOrEqual(501);
