@@ -10,7 +10,7 @@ describe("native/web share API contract", () => {
     expect(existsSync(route)).toBe(true);
     const routeSource = readFileSync(route, "utf8");
     expect(routeSource).toContain("getAuthenticatedUser(request)");
-    const auth = readFileSync(new URL("../../lib/authenticated-user.ts", import.meta.url), "utf8");
+    const auth = readFileSync(new URL("./authenticated-user.ts", import.meta.url), "utf8");
     expect(auth).toMatch(/\.auth\.getUser\(/);
   });
 });
