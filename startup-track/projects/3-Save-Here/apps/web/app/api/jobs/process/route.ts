@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { enrichCapturedItem } from "@/lib/link-enrichment";
+import { compactTitle } from "@/lib/item-text";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function titleWithinLimit(value: string) {
-  return value.trim().replace(/^["'“”]+|["'“”]+$/g, "").split(/\s+/).filter(Boolean).slice(0, 30).join(" ");
+  return compactTitle(value);
 }
 
 async function generateAiTitle(context: string, apiKey: string) {
@@ -20,7 +21,7 @@ async function generateAiTitle(context: string, apiKey: string) {
       temperature: 0.2,
       max_tokens: 80,
       messages: [
-        { role: "system", content: "Write one clear, specific library title in at most 30 words. Return only the title. Do not invent facts." },
+        { role: "system", content: "Write one clear, specific library title in fewer than 30 words. Return only the title. Do not invent facts." },
         { role: "user", content: context.slice(0, 6000) },
       ],
     }),
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   for (const job of jobs ?? []) {
     try {
       const { data: item, error: itemError } = await admin.client.from("items")
-        .select("id,owner_id,original_url,title,title_source,user_note,ai_metadata")
+        .select("id,owner_id,original_url,title,title_source,user_note,ai_metadata,capture_quality")
         .eq("id", job.item_id).eq("owner_id", job.owner_id).maybeSingle();
       if (itemError) throw new Error("item_lookup_failed");
       const enriched = item?.original_url
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
         : false;
       if (!enriched) {
         await admin.client.from("items").update({
-          processing_status: "partial", capture_quality: "link_only",
+          processing_status: "partial", capture_quality: item?.capture_quality === "metadata" ? "metadata" : "link_only",
         }).eq("id", job.item_id).eq("owner_id", job.owner_id);
       }
 

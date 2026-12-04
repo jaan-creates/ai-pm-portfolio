@@ -44,3 +44,12 @@ A failure is not complete when the code is patched. It is complete when the beha
 | Title budget | SQL reserve/settle/release/cap tests | Enable AI only for a capped pilot; edit generated title; trigger provider/budget failure | Under 30 words, editable, fallback retained, spend ≤ ₹750/month |
 
 Do not record live emails, access tokens, original private URLs, or user media in test fixtures.
+
+## Refresh and description regressions
+
+- On a failed save, Refresh details must perform an immediate authenticated fetch, update the card and open popup, and remain available after an unsuccessful result. Failure messaging confirms the attempt; it must not route users into evidence upload.
+- Check the reported Instagram post and reel: recovered caption and thumbnail, no engagement/author/date prefix, and the original “Comment project…” caption retained.
+- Check the Lucas PDF: document title/type and a labelled ten-page excerpt. “Your note: Tech learning” is personal context, not extraction evidence.
+- In details, verify Copy link uses the original shared URL including its query/fragment, the domain/status row is absent, and clipboard denial has clear feedback.
+- Run `pnpm test:live-sources` for provider verification and `pnpm test:refresh-integration` against the disposable local stack for compiled endpoint persistence, search and cross-user checks. The full browser suite has 60 cases across desktop Chromium, phone Chromium and iPhone-sized WebKit.
+- Before production promotion, repeat Refresh, description expansion and Copy link on a physical iPhone in the protected preview. Never paste account credentials, session tokens or private evidence into test reports.

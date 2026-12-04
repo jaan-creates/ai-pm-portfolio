@@ -1,7 +1,8 @@
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const root = resolve(new URL(".", import.meta.url).pathname, "..");
+const root = fileURLToPath(new URL("..", import.meta.url));
 const route = readFileSync(resolve(root, "apps/web/app/v1/import/validate/route.ts"), "utf8");
 const exportRoute = readFileSync(resolve(root, "apps/web/app/v1/export/route.ts"), "utf8");
 const checks = [

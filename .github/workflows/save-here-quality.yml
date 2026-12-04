@@ -83,6 +83,9 @@ jobs:
       - name: Start local Supabase stack (Postgres 17)
         if: needs.scope.outputs.quality == 'true'
         run: supabase start
+      - name: Rehearse title migration against existing rows
+        if: needs.scope.outputs.quality == 'true'
+        run: node scripts/check-title-upgrade.mjs
       - name: Rebuild clean database from migrations
         if: needs.scope.outputs.quality == 'true'
         run: supabase db reset
@@ -92,6 +95,21 @@ jobs:
       - name: Run all project checks and evaluations
         if: needs.scope.outputs.quality == 'true'
         run: pnpm check
+      - name: Install browser test engines
+        if: needs.scope.outputs.quality == 'true'
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Run browser regressions
+        if: needs.scope.outputs.quality == 'true'
+        run: pnpm test:browser
+      - name: Upload browser evidence
+        if: always() && needs.scope.outputs.quality == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: save-here-browser-evidence
+          path: |
+            startup-track/projects/3-Save-Here/test-results
+            startup-track/projects/3-Save-Here/playwright-report
+          retention-days: 7
       - name: Stop local Supabase stack
         if: always() && needs.scope.outputs.quality == 'true'
         run: supabase stop --no-backup

@@ -1,3 +1,4 @@
+import { itemDescription } from "./source-description";
 export type LibraryGroup = "all" | "watch" | "read" | "recipes" | "buy" | "places" | "ideas";
 export type GroupableItem = { intent?: string | null; title?: string | null; user_note?: string | null; content_type?: string | null; source_domain?: string | null; original_url?: string | null; topics?: string[] | null; ai_metadata?: { preview_description?: unknown } | null };
 const intentGroups: Record<string, LibraryGroup> = { watch: "watch", read: "read", cook: "recipes", buy: "buy", visit: "places", learn: "ideas", make: "ideas", try: "ideas", reference: "ideas" };
@@ -18,7 +19,7 @@ export function libraryGroup(item: GroupableItem): LibraryGroup {
   // User context and edited title take priority over source format.
   const personal = inferredGroup([item.user_note, item.title, ...(item.topics ?? [])].filter(Boolean).join(" "));
   if (personal) return personal;
-  const context = typeof item.ai_metadata?.preview_description === "string" ? inferredGroup(item.ai_metadata.preview_description) : null;
+  const context = inferredGroup(itemDescription(item));
   if (context) return context;
   if (/youtube|youtu\.be/i.test(item.source_domain || item.original_url || "") || /video|reel/.test(item.content_type || "")) return "watch";
   if (/article|pdf|note/.test(item.content_type || "")) return "read";

@@ -63,7 +63,7 @@ function request() {
 }
 
 describe("worker AI title budget", () => {
-  it("reserves ₹1 within the ₹750 cap, settles usage, and truncates titles to 30 words", async () => {
+  it("reserves ₹1 within the ₹750 cap, settles usage, and truncates titles to fewer than 30 words", async () => {
     const longTitle = Array.from({ length: 36 }, (_, index) => `title${index}`).join(" ");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
       id: "req-test", choices: [{ message: { content: longTitle } }],
@@ -78,7 +78,7 @@ describe("worker AI title budget", () => {
       p_job_id: job.id, p_prompt_tokens: 80, p_completion_tokens: 40,
     }));
     const titleUpdate = updates.find((value) => value.title_source === "ai");
-    expect(String(titleUpdate?.title).split(/\s+/)).toHaveLength(30);
+    expect(String(titleUpdate?.title).split(/\s+/)).toHaveLength(29);
     expect(updateFilters).toHaveBeenCalledWith("title_source", "source");
     expect(rpc).not.toHaveBeenCalledWith("release_ai_title_budget", expect.anything());
   });
