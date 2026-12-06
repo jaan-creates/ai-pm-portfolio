@@ -6,6 +6,21 @@ export function normalizeTitle(value: string) {
   return value.replace(/\s+/gu, " ").trim();
 }
 
+const genericPlatformTitles = new Set(["youtube", "instagram", "x", "twitter"]);
+const genericTitles = new Set(["video", "reel", "post", "article", "saved item", "saved link", "saved article"]);
+
+export function isGenericSourceTitle(value: string | null | undefined) {
+  const title = normalizeTitle(value ?? "")
+    .replace(/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu, "")
+    .toLowerCase();
+  return genericPlatformTitles.has(title) || genericTitles.has(title);
+}
+
+export function isGenericPlatformDescription(value: string | null | undefined) {
+  return /^enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on youtube\.?$/i
+    .test(normalizeTitle(value ?? ""));
+}
+
 export function titleWordCount(value: string) {
   const text = normalizeTitle(value);
   return text ? text.split(" ").length : 0;

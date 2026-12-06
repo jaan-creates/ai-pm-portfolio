@@ -10,6 +10,20 @@ const workerCode = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 (async () => {
   const { pathToFileURL } = require('node:url');
+  // PDF.js 6 uses this ES2024 helper; Vercel and the supported Node 20
+  // runtime do not consistently provide it yet. Keep the compatibility shim
+  // isolated to this worker rather than mutating the request process.
+  if (typeof Promise.withResolvers !== 'function') {
+    Promise.withResolvers = function () {
+      let resolve;
+      let reject;
+      const promise = new this((onResolve, onReject) => {
+        resolve = onResolve;
+        reject = onReject;
+      });
+      return { promise, resolve, reject };
+    };
+  }
   const moduleUrl = pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.mjs', { paths: workerData.modulePaths })).href;
   const { getDocument } = await import(moduleUrl);
   const task = getDocument({ data: workerData.bytes, isEvalSupported: false, useSystemFonts: false, disableFontFace: true, verbosity: 0 });

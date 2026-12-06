@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
-const { after, createAdminClient, maybeSingle, rpc, update } = vi.hoisted(() => ({
+const { after, createAdminClient, getCaptureTokenPepper, maybeSingle, rpc, update } = vi.hoisted(() => ({
   after: vi.fn(),
   createAdminClient: vi.fn(),
+  getCaptureTokenPepper: vi.fn(),
   maybeSingle: vi.fn(),
   rpc: vi.fn(),
   update: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase-admin", () => ({ createAdminClient }));
+vi.mock("@/lib/env", () => ({ getCaptureTokenPepper }));
 vi.mock("@/lib/link-enrichment", () => ({ enrichCapturedItem: vi.fn() }));
 vi.mock("next/server", async (load) => ({
   ...(await load<typeof import("next/server")>()),
@@ -43,6 +45,7 @@ function post(body: unknown = payload, bearer = token) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  getCaptureTokenPepper.mockReturnValue("synthetic-capture-pepper-0123456789");
   const builder = {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
@@ -62,12 +65,17 @@ beforeEach(() => {
   });
   rpc.mockResolvedValue({ data: stored, error: null });
   createAdminClient.mockReturnValue({
-    env: { CAPTURE_TOKEN_PEPPER: "synthetic-pepper" },
     client: { from: () => builder, rpc },
   });
 });
 
 describe("POST /v1/captures", () => {
+  it("fails closed when the capture pepper is not configured", async () => {
+    getCaptureTokenPepper.mockReturnValue(null);
+    const response = await post();
+    expect(response.status).toBe(503);
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
   it("confirms the durable save before returning success", async () => {
     const response = await post();
     expect(response.status).toBe(201);

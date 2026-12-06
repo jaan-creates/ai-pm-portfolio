@@ -4,7 +4,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, Globe2, Instagram, LogOut, Search, Settings2, Sparkles, Twitter, X, Youtube } from "lucide-react";
+import { Download, ExternalLink, LogOut, Search, Settings2, Sparkles, X } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 import { SaveLinkForm } from "@/components/save-link-form";
@@ -13,11 +13,12 @@ import { DetailTitleEditor } from "@/components/detail-title-editor";
 import { DetailDialog } from "@/components/detail-dialog";
 import { ExpandableDescription } from "@/components/expandable-description";
 import { MasonryGrid } from "@/components/masonry-grid";
-import { compactTitle } from "@/lib/item-text";
+import { compactTitle, isGenericPlatformDescription, isGenericSourceTitle } from "@/lib/item-text";
 import { deriveItemTags } from "@/lib/item-tags";
 import { enrichmentFailure, type EnrichmentResult } from "@/lib/enrichment-result";
 import { itemDescription } from "@/lib/source-description";
 import { categoryOptions, libraryGroup, matchesLibraryGroup, semanticTags, type LibraryGroup } from "@/lib/library-grouping";
+import { formatCardCategory } from "@/lib/library-card-presentation";
 
 type AiMetadata = {
   preview_image_url?: string;
@@ -119,9 +120,10 @@ function formatLabel(item: Item) {
 function cardTitle(item: Item, source: string, kind: string, description: string) {
   if (item.title_source === "user" && cleanText(item.title)) return compactTitle(cleanText(item.title), false);
   const metadata = item.ai_metadata ?? {};
-  const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, description.split(/[.!?]/)[0]];
-  const generic = new Set(["youtube", "instagram", "x", "twitter", "mystery", "saved item", "saved link", "article", "video", "reel"]);
-  const meaningful = candidates.map((value) => stripSocialPrefix(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()));
+  const descriptionTitle = description.split(/[.!?]/)[0];
+  const candidates = [item.title, metadata.title, metadata.og_title, metadata.page_title, isGenericPlatformDescription(descriptionTitle) ? "" : descriptionTitle];
+  const generic = new Set(["mystery"]);
+  const meaningful = candidates.map((value) => stripSocialPrefix(typeof value === "string" ? value : "")).find((value) => value && !generic.has(value.toLowerCase()) && !isGenericSourceTitle(value));
   if (meaningful) return compactTitle(meaningful);
   if (kind === "youtube") return "Saved YouTube video";
   if (kind === "instagram") return "Saved Instagram post";
@@ -154,14 +156,17 @@ function matchesIntent(item: Item, filter: LibraryGroup) {
 
 function sourceLabel(domain: string | null | undefined, source: string | null | undefined) {
   const value = domain || (source ? (() => { try { return new URL(source).hostname; } catch { return ""; } })() : "");
+  const normalized = value.toLowerCase();
+  if (normalized.includes("youtube") || normalized.includes("youtu.be")) return "YouTube";
+  if (normalized.includes("instagram")) return "Instagram";
+  if (normalized.includes("twitter") || normalized.includes("x.com")) return "X";
+  if (normalized.includes("github")) return "GitHub";
   return value.replace(/^www\./i, "").split(".")[0]?.replace(/[-_]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) || "Saved link";
 }
 
 function initials(email: string) {
   return email.split("@")[0].slice(0, 2).toUpperCase() || "ME";
 }
-
-function derivedTags(item: Item) { return deriveItemTags(item); }
 
 function usefulFact(item: Item) {
   const metadata = item.ai_metadata ?? {};
@@ -206,7 +211,7 @@ function PreviewVisual({ candidates, itemTitle }: { candidates: string[]; itemTi
   const [index, setIndex] = useState(0);
   const candidate = candidates[index];
   if (!candidate) {
-    return <div className="media-card-visual visual-fallback"><Sparkles size={26} /><span>Preview unavailable</span><small>{itemTitle || "Original source preserved"}</small></div>;
+    return <div className="media-card-visual visual-fallback"><Sparkles size={26} /><span>Preview unavailable</span></div>;
   }
   return <div className="media-card-visual has-preview"><img src={candidate} alt={itemTitle || "Saved item preview"} onError={() => setIndex((current) => current + 1)} /></div>;
 }
@@ -226,7 +231,6 @@ export function PersonalLibrary() {
   const [savingCategoryId, setSavingCategoryId] = useState<string | null>(null);
   const [categoryMessage, setCategoryMessage] = useState<string | null>(null);
   const [titleEditMessage, setTitleEditMessage] = useState<string | null>(null);
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [uploadMessage, setUploadMessage] = useState<string | null>(null);
   const [sourceMessage, setSourceMessage] = useState<{ url: string; message: string } | null>(null);
   const [retryResults, setRetryResults] = useState<Record<string, EnrichmentResult>>({});
@@ -538,7 +542,6 @@ export function PersonalLibrary() {
       </div>
 
       {error && <p className="auth-message" role="alert">{error}</p>}
-      {categoryMessage && <p className="auth-message" role="status">{categoryMessage}</p>}
       {busy && <div className="library-loading">Loading your saves…</div>}
       {!busy && !error && filtered.length === 0 && <div className="library-empty"><Sparkles size={24} /><h2>{items.length ? "Nothing matches that memory yet." : "Your first save is waiting."}</h2><p>Paste a link above to save it to this Google account.</p></div>}
 
@@ -571,38 +574,12 @@ export function PersonalLibrary() {
           const format = formatLabel(item);
           const description = usefulSummary(item);
           const title = cardTitle(item, source, kind, description);
-          const addedTag = cleanText(item.user_note);
-          const topics = derivedTags(item);
-          const isExpanded = expandedItems.has(item.id);
-          const visibleDescription = isExpanded || description.length <= 180 ? description : `${description.slice(0, 180).trimEnd()}…`;
-          const fact = usefulFact(item);
-          const processingState = cleanText(item.processing_status).toLowerCase();
-          const enrichmentPending = processingState === "pending" || processingState === "processing";
-          const enrichmentFailed = processingState === "failed" || processingState === "error";
-          const last = retryResults[item.id] || item.ai_metadata?.last_enrichment as EnrichmentResult | undefined;
-          const retrying = rerunningItemId === item.id;
-          const showRefresh = enrichmentFailed || last?.result === "unavailable" || last?.result === "temporary_failure";
           return (
             <article className="media-card" key={item.id} role={url ? "link" : undefined} tabIndex={url ? 0 : undefined} onClick={() => setSelectedItem(item)} onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(item); } }}>
               <PreviewVisual key={`card-${item.id}-${previewCandidates.join("|")}`} candidates={previewCandidates} itemTitle={title} />
               <div className="media-card-copy">
+                <p className="card-category-label" aria-label="Category">{formatCardCategory(source, format)}</p>
                 <h3 className="card-title">{title}</h3>
-                <div className="card-source">{kind === "youtube" ? <Youtube size={14} aria-label="YouTube" /> : kind === "instagram" ? <Instagram size={14} aria-label="Instagram" /> : kind === "x" ? <Twitter size={14} aria-label="X" /> : <Globe2 size={14} aria-label="Web" />}<span>{source} · {format}{item.intent !== "unknown" ? " · " + displayLabel(item.intent) : ""}</span></div>
-                <label className="card-category" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                  <span>Keep for</span><select aria-label={`Category for ${title}`} value={item.intent || "unknown"} disabled={savingCategoryId === item.id} onChange={(event) => void saveCategory(item, event.target.value)}>
-                    {categoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-                {(enrichmentPending || enrichmentFailed || last || retrying) && <div className="enrichment-status" role="status" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                  <span>{retrying ? "Refreshing…" : (last ? refreshMessage(last) : "") || (enrichmentPending ? "Finding details…" : "Details unavailable")}</span>
-                  {showRefresh && <button type="button" onClick={() => void reprocessItem(item.id)} disabled={Boolean(rerunningItemId)}>{retrying ? "Refreshing…" : "Refresh details"}</button>}
-                  {showRefresh && url && <a href={url} target="_blank" rel="noreferrer">Open original</a>}
-                </div>}
-                {fact && <p className="metadata-fact">{fact}</p>}
-                {description && <p className="metadata-summary">{visibleDescription} {description.length > 180 && <button className="show-more-button" type="button" onClick={(event) => { event.stopPropagation(); setExpandedItems((current) => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; }); }}>{isExpanded ? "Show less" : "Show more"}</button>}</p>}
-                {query.trim() && <p className="match-explanation">{matchExplanation(item, query)}</p>}
-                {addedTag && <span className="suggested-tag added-tag" title="Your note">Your note: {addedTag}</span>}
-                {topics.length > 0 && <div className="suggested-tags" aria-label="Suggested tags">{topics.map((topic) => <span className="suggested-tag derived-tag" key={topic}>{cleanText(topic)}</span>)}</div>}
               </div>
             </article>
           );
@@ -617,10 +594,20 @@ export function PersonalLibrary() {
               const detailTitle = stripSocialPrefix(selectedItem.title || "") || (typeof selectedItem.ai_metadata?.preview_description === "string" ? stripSocialPrefix(selectedItem.ai_metadata.preview_description.split(/[.!?]/)[0]) : "") || selectedItem.source_domain || "Saved item";
               const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url;
               const detailCandidates = previewCandidatesFrom(selectedItem);
+              const detailSource = sourceLabel(selectedItem.source_domain, detailUrl);
+              const detailFormat = formatLabel(selectedItem);
+              const detailFact = usefulFact(selectedItem);
+              const detailLast = retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment as EnrichmentResult | undefined;
+              const detailProcessingState = cleanText(selectedItem.processing_status).toLowerCase();
+              const detailPending = detailProcessingState === "pending" || detailProcessingState === "processing";
+              const detailFailed = detailProcessingState === "failed" || detailProcessingState === "error";
+              const detailRetrying = rerunningItemId === selectedItem.id;
               return <>
                 <PreviewVisual key={`detail-${selectedItem.id}-${detailCandidates.join("|")}`} candidates={detailCandidates} itemTitle={detailTitle} />
                 <h2>{detailTitle}</h2>
+                <p className="detail-source-meta">{formatCardCategory(detailSource, detailFormat)}</p>
                 <div className="detail-section"><DetailTitleEditor key={selectedItem.id} title={selectedItem.title ?? detailTitle} disabled={savingTitle} onSave={(value) => saveTitle(selectedItem, value)} />{titleEditMessage && <p role="status">{titleEditMessage}</p>}</div>
+                <div className="detail-section"><label className="detail-category"><span>Keep for</span><select aria-label={`Keep ${detailTitle} for`} value={selectedItem.intent || "unknown"} disabled={savingCategoryId === selectedItem.id} onChange={(event) => void saveCategory(selectedItem, event.target.value)}>{categoryOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{categoryMessage && <p role="status">{categoryMessage}</p>}</div>
                 {typeof selectedItem.ai_metadata?.original_title === "string" && <div className="detail-section"><span className="detail-label">Original saved title</span><p>{selectedItem.ai_metadata.original_title}</p></div>}
                 {typeof selectedItem.ai_metadata?.title_before_compaction === "string" && selectedItem.ai_metadata.title_before_compaction !== selectedItem.ai_metadata.original_title && <div className="detail-section"><span className="detail-label">Title before shortening</span><p>{selectedItem.ai_metadata.title_before_compaction}</p></div>}
                 {typeof selectedItem.ai_metadata?.source_title === "string" && selectedItem.ai_metadata.source_title !== selectedItem.title && <div className="detail-section"><span className="detail-label">Source title</span><p>{selectedItem.ai_metadata.source_title}</p></div>}
@@ -629,11 +616,13 @@ export function PersonalLibrary() {
                   <button type="button" onClick={() => void shareSource(detailUrl, detailTitle)}>Share</button>
                   {sourceMessage?.url === detailUrl && <span role="status">{sourceMessage.message}</span>}
                 </div>}
+                <div className="detail-section"><button className="secondary-button" type="button" disabled={Boolean(rerunningItemId)} onClick={() => void reprocessItem(selectedItem.id)}>{detailRetrying ? "Refreshing…" : "Refresh details"}</button>{(detailPending || detailFailed || detailLast || detailRetrying) && <p role="status">{detailRetrying ? "Refreshing…" : (detailLast ? refreshMessage(detailLast) : "") || (detailPending ? "Finding details…" : "Details unavailable")}</p>}{detailFact && <p>{detailFact}</p>}{query.trim() && <p>{matchExplanation(selectedItem, query)}</p>}<div className="suggested-tags" aria-label="Suggested tags">{deriveItemTags(selectedItem).map((tag) => <span className="suggested-tag" key={tag}>{tag}</span>)}</div></div>
               </>;
             })()}
             {evidenceBusy && <p className="detail-section evidence-message">Loading private evidence…</p>}
             {evidenceAssets.length > 0 && <div className="detail-section evidence-gallery"><span className="detail-label">Saved evidence</span><div className="evidence-grid">{evidenceAssets.map((asset) => asset.signed_url ? (asset.mime_type.startsWith("image/") ? <img key={asset.id} src={asset.signed_url} alt="Saved evidence" /> : asset.mime_type.startsWith("video/") ? <video key={asset.id} src={asset.signed_url} controls preload="metadata" /> : <a key={asset.id} href={asset.signed_url} target="_blank" rel="noreferrer">Open {asset.role}</a>) : null)}</div></div>}
             {selectedItem.user_note && <div className="detail-section"><span className="card-context-label">Your note</span><p>{selectedItem.user_note}</p></div>}
+            {selectedItem.intent !== "unknown" && <div className="detail-section detail-facts"><span>Intent: {displayLabel(selectedItem.intent)}</span></div>}
             <div className="detail-section evidence-upload">
               <span className="detail-label">Add evidence</span>
               <p>Attach a screenshot, image, PDF, or recording when the original source is private or incomplete.</p>
@@ -644,8 +633,6 @@ export function PersonalLibrary() {
               {uploadMessage && <p className="evidence-message" role="status">{uploadMessage}</p>}
             </div>
             {typeof selectedItem.ai_metadata?.preview_description === "string" && <ExpandableDescription key={selectedItem.id} text={itemDescription(selectedItem)} source={selectedItem.ai_metadata.description_source} truncated={selectedItem.ai_metadata.description_truncated} excerptPages={selectedItem.ai_metadata.excerpt_pages} />}
-            <div className="detail-section"><button className="secondary-button" type="button" disabled={Boolean(rerunningItemId)} onClick={() => void reprocessItem(selectedItem.id)}>{rerunningItemId === selectedItem.id ? "Refreshing…" : "Refresh details"}</button>{(retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment) && <p role="status">{refreshMessage((retryResults[selectedItem.id] || selectedItem.ai_metadata?.last_enrichment) as EnrichmentResult)}</p>}<div className="suggested-tags" aria-label="Suggested tags">{deriveItemTags(selectedItem).map((tag) => <span className="suggested-tag" key={tag}>{tag}</span>)}</div></div>
-            {selectedItem.intent !== "unknown" && <div className="detail-section detail-facts"><span>Intent: {displayLabel(selectedItem.intent)}</span></div>}
             {(() => { const detailUrl = selectedItem.original_url ?? selectedItem.canonical_url; return detailUrl ? <a className="detail-open" href={detailUrl} target="_blank" rel="noreferrer">Open original source <ExternalLink size={14} /></a> : null; })()}
         </DetailDialog>
       )}

@@ -11,7 +11,7 @@ type ShareTargetManifest = MetadataRoute.Manifest & {
 export default function manifest(): ShareTargetManifest {
   return {
     name: "Save & Recall",
-    short_name: "Recall",
+    short_name: "Save & Recall",
     description: "A private place for everything worth remembering.",
     start_url: "/",
     display: "standalone",

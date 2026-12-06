@@ -1,6 +1,6 @@
 import { Parser } from "htmlparser2";
 import { extractedText, parsePageMetadata } from "./metadata-parser";
-import { normalizeTitle } from "./item-text";
+import { isGenericSourceTitle, normalizeTitle } from "./item-text";
 import { normalizeSourceDescription } from "./source-description";
 import { requestPublicSource, isSafePublicUrl } from "./public-source";
 import { extractPdfMetadata } from "./pdf-metadata";
@@ -92,7 +92,7 @@ export async function fetchLinkMetadata(sourceUrl: string, signal = AbortSignal.
   const defaultImage = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
   const pageImage = pageMetadata?.imageUrl !== defaultImage ? pageMetadata?.imageUrl : null;
   const imageUrl = pageImage || oembed?.imageUrl || defaultImage;
-  const title = pageMetadata?.title && !/^(instagram|youtube|x|twitter)$/i.test(pageMetadata.title) ? pageMetadata.title : oembed?.title || null;
+  const title = pageMetadata?.title && !isGenericSourceTitle(pageMetadata.title) ? pageMetadata.title : oembed?.title || null;
   if (!pageMetadata && !oembed && !social && !imageUrl) return { reason: reason || "metadata_unavailable" };
   return { metadata: { ...pageMetadata, title, description: pageMetadata?.description || social?.description || null, imageUrl,
     ...(social && !pageMetadata?.description ? { descriptionSource: social.descriptionSource, descriptionTruncated: social.descriptionTruncated } : {}) }, reason,
