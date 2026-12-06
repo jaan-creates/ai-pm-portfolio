@@ -136,7 +136,8 @@ for (const outcome of ["updated", "unchanged", "unavailable", "temporary_failure
     } else await expect(dialog.locator('[role="status"]')).toContainText(outcome === "unchanged" ? "No additional" : outcome === "unavailable" ? "restricts" : "too long");
     expect(state.requests).toBe(1);
     await dialog.getByRole("button", { name: "Close details" }).click();
-    await expect(page.locator(".personal-grid")).toContainText(outcome === "updated" ? "Updated travel guide" : outcome === "unchanged" ? "No additional" : outcome === "unavailable" ? "restricts" : "too long");
+    if (outcome === "updated") await expect(page.locator(".personal-grid .card-title").first()).toHaveText("Updated travel guide");
+    else await expect(page.locator(".personal-grid")).not.toContainText(outcome === "unchanged" ? "No additional" : outcome === "unavailable" ? "restricts" : "too long");
   });
 }
 
@@ -164,14 +165,17 @@ test("reflows after saving and filtering without putting two cards in one column
 });
 
 
-test("card retry reports restricted sources without opening the popup", async ({ page }) => {
+test("refresh status stays in details for restricted sources", async ({ page }) => {
   const state = await openLibrary(page); state.items[0].processing_status = "failed"; state.retry = "unavailable";
   await page.reload();
   const grid = page.locator(".personal-grid");
-  await grid.getByRole("button", { name: "Refresh details", exact: true }).click();
-  await expect(grid).toContainText("restricts public access");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(grid.getByRole("button", { name: "Refresh details", exact: true })).toBeEnabled();
+  await grid.locator(".card-title").first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Refresh details", exact: true }).click();
+  await expect(dialog.locator('[role="status"]')).toContainText("restricts public access");
+  await dialog.getByRole("button", { name: "Close details" }).click();
+  await expect(grid.getByRole("button", { name: "Refresh details", exact: true })).toHaveCount(0);
+  await expect(grid).not.toContainText("restricts public access");
   await expect(grid.getByRole("button", { name: "Add evidence", exact: true })).toHaveCount(0);
   expect(state.requests).toBe(1);
 });
@@ -191,14 +195,15 @@ test("popup traps focus and Escape returns to its card", async ({ page }) => {
   await expect(card).toBeFocused();
 });
 
-test("cleans legacy social descriptions without hiding the caption or its CTA", async ({ page }) => {
+test("keeps cleaned legacy social descriptions in details", async ({ page }) => {
   const state = await openLibrary(page, 1);
   state.items[0] = { ...state.items[0], title: "AI Engineer in 2027", original_url: "https://www.instagram.com/reel/id/", source_domain: "www.instagram.com", thumbnail_url: null,
     ai_metadata: { preview_description: '16K likes, 7,494 comments - khaliladib11 on October 29, 2026: "Want to be AI Engineer in 2027?\\n\\nComment project bellow and I will send you the full list".' } };
   await page.reload();
   const card = page.locator(".personal-grid .media-card");
-  await expect(card.locator(".metadata-summary")).toContainText("Comment project bellow");
-  await expect(card.locator(".metadata-summary")).not.toContainText("7,494");
+  await expect(card.locator(".metadata-summary")).toHaveCount(0);
+  await expect(card).not.toContainText("Comment project bellow");
+  await expect(card).not.toContainText("7,494");
   await card.locator(".card-title").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".full-description")).toHaveText("Want to be AI Engineer in 2027?\n\nComment project bellow and I will send you the full list");
