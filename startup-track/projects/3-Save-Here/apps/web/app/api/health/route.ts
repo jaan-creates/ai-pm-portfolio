@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCaptureTokenPepper, getServerEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,7 @@ export async function GET() {
     commit: process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown",
     app_url: process.env.NEXT_PUBLIC_APP_URL ?? null,
     supabase_configured: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
-    server_configured: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.CAPTURE_TOKEN_PEPPER),
+    server_configured: Boolean(getServerEnv()),
+    capture_configured: Boolean(getCaptureTokenPepper()),
   });
 }

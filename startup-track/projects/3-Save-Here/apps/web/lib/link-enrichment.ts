@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { compactTitle, normalizeTitle } from "./item-text";
+import { compactTitle, isGenericPlatformDescription, isGenericSourceTitle, normalizeTitle } from "./item-text";
 import { deriveItemTags } from "./item-tags";
 import { enrichmentFailure, type EnrichmentField, type EnrichmentResult } from "./enrichment-result";
 
@@ -12,7 +12,7 @@ export function deriveSuggestedTags(_sourceUrl: string, title: string | null, de
   return deriveItemTags({ title, original_url: _sourceUrl, ai_metadata: { preview_description: description } });
 }
 function isGenericTitle(value: string | null) {
-  return !value || new Set(["youtube", "instagram", "x", "twitter", "video", "reel", "post", "article", "saved item", "saved link", "saved article"]).has(normalizeTitle(value).toLowerCase());
+  return !value || isGenericSourceTitle(value);
 }
 export async function refreshCapturedItem(client: SupabaseClient, ownerId: string, itemId: string, sourceUrl: string | null, timeoutMs = 20_000): Promise<EnrichmentResult> {
   const { data: item, error: readError } = await client.from("items")
@@ -38,7 +38,10 @@ export async function refreshCapturedItem(client: SupabaseClient, ownerId: strin
     rank(current.description_source) === rank(pageMetadata?.descriptionSource) && previous.length > fetchedDescription.length && current.description_truncated !== true));
   const description = keepFullDescription ? previous : fetchedDescription;
   const existingTitle = typeof item.title === "string" ? normalizeTitle(item.title) : "";
-  const title = item.title_source === "user" ? existingTitle : compactTitle(sourceTitle || (!isGenericTitle(existingTitle) ? existingTitle : description?.split(/[.!?]/)[0]) || existingTitle);
+  const descriptionTitle = description?.split(/[.!?]/)[0];
+  const usableDescriptionTitle = isGenericPlatformDescription(descriptionTitle) ? null : descriptionTitle;
+  const titleCandidate = sourceTitle && !isGenericTitle(sourceTitle) ? sourceTitle : !isGenericTitle(existingTitle) ? existingTitle : usableDescriptionTitle || existingTitle;
+  const title = item.title_source === "user" ? existingTitle : compactTitle(titleCandidate);
   const nextMetadata: Record<string, unknown> = {
     ...current,
     ...(sourceTitle ? { source_title: sourceTitle } : {}),

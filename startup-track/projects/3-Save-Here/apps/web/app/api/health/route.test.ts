@@ -8,7 +8,7 @@ describe("deployment health endpoint", () => {
     process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-secret";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "synthetic-service-role-secret";
     process.env.CAPTURE_TOKEN_PEPPER = "pepper-secret";
 
     const body = await (await GET()).json();
@@ -19,8 +19,9 @@ describe("deployment health endpoint", () => {
       app_url: "http://localhost:3000",
       supabase_configured: true,
       server_configured: true,
+      capture_configured: false,
     });
-    expect(JSON.stringify(body)).not.toContain("service-role-secret");
+    expect(JSON.stringify(body)).not.toContain("synthetic-service-role-secret");
     expect(JSON.stringify(body)).not.toContain("pepper-secret");
   });
 });

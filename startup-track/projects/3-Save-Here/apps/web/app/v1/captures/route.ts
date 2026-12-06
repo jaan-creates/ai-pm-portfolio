@@ -3,6 +3,7 @@ import { captureInputSchema, inferContentType, normalizeUrl } from "@save-recall
 import { assessCaptureTokenAccess, readBearerToken, tokenDigest } from "@/lib/capture-token";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { enrichCapturedItem } from "@/lib/link-enrichment";
+import { getCaptureTokenPepper } from "@/lib/env";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_capture_token" }, { status: 401 });
   }
 
+  const pepper = getCaptureTokenPepper();
+  if (!pepper) return NextResponse.json({ error: "service_not_configured" }, { status: 503 });
+
   const body: unknown = await request.json().catch(() => null);
   const parsed = captureInputSchema.safeParse(body);
   if (!parsed.success) {
@@ -39,7 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "service_not_configured" }, { status: 503 });
   }
 
-  const digest = tokenDigest(token, admin.env.CAPTURE_TOKEN_PEPPER);
+  const digest = tokenDigest(token, pepper);
   let deviceToken;
   let tokenError;
   try {
