@@ -751,3 +751,12 @@ The current pending gates are therefore:
 - [ ] **Release blockers unchanged:** FL-146 owner-only OAuth renewal, FL-096/FL-098, FL-143/144/145, runtime identity, versioned telemetry, approval-first PDF/renderer and business-outcome evidence remain open.
 
 **Decision:** The Dec 2 scheduled worker produced one independently read-back promotion but still failed its bounded cycle because coverage/retrieval was incomplete and terminal finish evidence was unavailable. This is useful source/runtime evidence, not a scheduler-health PASS. Overall product DoD remains **INCOMPLETE / RELEASE HOLD**. No worker, trigger, protected configuration, or deployment was changed by this monitor.
+
+
+## 2026-12-15 scheduler gap refresh
+
+- [x] **Telemetry gap rechecked:** No `__Sourcing Runs` row is recorded for Dec 3-15, 2026 in the authoritative tracker; Dec 2 remains the latest recorded cycle.
+- [ ] **Scheduler/health closure:** `__System Health` remains unchanged at Daily Sourcing `BLOCKED/OPEN`, last checked 2026-11-25, last success 2026-11-22, `SOURCING_SCHEDULER_STALE`. The prolonged missing telemetry is not independently reconciled by the health publisher.
+- [ ] **Release blockers unchanged:** FL-146 owner-only OAuth renewal, FL-096/FL-098, FL-143/144/145, runtime identity, versioned telemetry, approval-first PDF/renderer and business-outcome evidence remain open.
+
+**Decision:** The extended absence of scheduled-cycle telemetry is additional evidence of scheduler/terminal-observability failure, not evidence of a successful no-op or healthy scheduler. Overall product DoD remains **INCOMPLETE / RELEASE HOLD**. No worker, trigger, protected configuration, or deployment was changed by this monitor.
